@@ -1,35 +1,13 @@
 // The task model, its batch patching, progress and history. Adapted from DeepSeek Harness packages/experimental/timeline/src/tasks.ts (MIT).
 
-export const statuses = ['pending', 'active', 'paused', 'blocked', 'done', 'retired'] as const
-export type Status = (typeof statuses)[number]
-export type Done = readonly [number, number]
+import type { TimelineDone, TimelineRevision, TimelineStatus, TimelineTask, TimelineTree } from '../../types'
 
-export type Revision = {
-  at: number
-  title: string
-  parent: string | null
-  status: Status
-  progress: number
-  previousProgress: number | null
-  done: Done
-  weight: number
-  note: string
-  /** True for a group's revision made because its children changed. */
-  isDerived: boolean
-}
-
-export type Task = {
-  id: string
-  parent: string | null
-  title: string
-  description: string
-  status: Status
-  done: Done
-  weight: number
-  note: string
-  details: string
-  history: readonly Revision[]
-}
+export const statuses = ['pending', 'active', 'paused', 'blocked', 'done', 'retired'] as const satisfies readonly TimelineStatus[]
+export type Status = TimelineStatus
+export type Done = TimelineDone
+export type Revision = TimelineRevision
+export type Task = TimelineTask
+export type Tree = TimelineTree
 
 export type Patch = {
   id: string
@@ -42,14 +20,6 @@ export type Patch = {
   note?: string
   details?: string
   subtree?: boolean
-}
-
-export type Tree = {
-  id: string
-  title: string
-  description: string
-  createdAt: number
-  tasks: readonly Task[]
 }
 
 export type BatchResult = { tree: Tree; error?: undefined } | { error: string; tree?: undefined }

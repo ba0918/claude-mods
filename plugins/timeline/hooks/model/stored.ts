@@ -1,27 +1,14 @@
 // A session's stored file: its contents, liveness, and which old files to delete.
 import { statuses } from './tasks'
 import type { Revision, Task, Tree } from './tasks'
+import type { TimelineRecord, TimelineSessionState } from '../../types'
 
-export type SessionState = 'awaiting-permission' | 'running' | 'all-done' | 'awaiting-input'
+export type SessionState = TimelineSessionState
 
 const sessionStates: readonly SessionState[] = ['awaiting-permission', 'running', 'all-done', 'awaiting-input']
 
-export type StoredFile = {
-  sessionId: string
-  trees: readonly Tree[]
-  selected: string | null
-  /** The transcript path Claude Code reported for the session. */
-  transcriptPath: string | null
-  /** Whether the transcript was ever seen at that path; once true, kept. */
-  transcriptSeen: boolean
-  cwd: string
-  /** When the person last submitted a prompt. */
-  lastPromptAt: number | null
-  state: SessionState
-  /** The last write of any kind, the 60-second one included. */
-  lastWriteAt: number
-  isEnded: boolean
-}
+/** A stored file: the session's record and the time of its last write of any kind. */
+export type StoredFile = TimelineRecord & { lastWriteAt: number }
 
 /** One write or read of `$.fs` is capped at this many bytes. */
 export const maxFileBytes = 4 * 1024 * 1024
