@@ -1,0 +1,179 @@
+import { describe, expect, mock, test } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
+import type { On } from 'claude-code'
+import { CONFIG_DIR, PROJECT_DIR, installWorld } from './world'
+
+async function start($: Engine): Promise<void> {
+  await $.session.start({ cwd: PROJECT_DIR, surface: 'terminal', isInteractive: true })
+}
+
+let calls = 0
+
+async function call($: Engine, tool: string, input: Record<string, unknown> = {}) {
+  const ran = await $.tool.run({ tool, tool_use_id: `g-${++calls}`, ...input } as never)
+  if (ran.deny !== undefined) throw new Error(ran.deny)
+  return ran
+}
+
+async function compose($: Engine) {
+  return $.prompt.compose({ model: 'm', promptModel: 'm', surfaces: ['terminal'], tools: [], outputStyle: null, traits: [] })
+}
+
+async function submit($: Engine, text = 'next please') {
+  return $.prompt.submit({ text, wait: false, origin: { kind: 'composer' } } as never)
+}
+
+async function step($: Engine, turnId: string, index: number, agentId?: string): Promise<void> {
+  const stream = $.turn.step({ turnId, index, model: 'm', messageCount: 1, ...(agentId === undefined ? {} : { agentId }) })
+  let next = await stream.next()
+  while (next.done !== true) next = await stream.next()
+}
+
+async function withTwoLeaves($: Engine): Promise<void> {
+  await call($, 'mcp__timeline__tree', { action: 'start', title: 'Auth overhaul', description: 'Stop logouts.' })
+  await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'refresh-api', title: 'Refresh API' }, { id: 'retry', title: 'Retry on expiry', status: 'active' }] })
+}
+
+function listingTools(on: On, tools: string[]) {
+  on('tool.list', () => ({ value: tools.map(name => ({ name, description: name, mcp: false })) }))
+}
+
+const probe = {
+  name: 'probe',
+  register(on: On) {
+    on('command.run', { command: 'probe-tools' }, async $ => ({ text: JSON.stringify((await $.tool.list()).map(tool => tool.name)) }))
+  },
+}
+
+describe('standing instructions', () => {
+  test('the composed prompt has one timeline section, the same before and after a tree is created', async ($, on) => {
+    installWorld(on)
+    await start($)
+    const before = (await compose($)).sections.filter(section => section.id.startsWith('timeline:'))
+    await withTwoLeaves($)
+    const after = (await compose($)).sections.filter(section => section.id.startsWith('timeline:'))
+    expect(before).toHaveLength(1)
+    expect(after).toEqual(before)
+    expect(before[0]?.scope).toBe('session')
+  })
+
+  test('in a child session the composed prompt has no timeline section', async ($, on) => {
+    installWorld(on, { env: { CLAUDE_CODE_CHILD_SESSION: '1' } })
+    await start($)
+    const sections = (await compose($)).sections.filter(section => section.id.startsWith('timeline:'))
+    expect(sections).toHaveLength(0)
+  })
+})
+
+describe('state at the start of a turn', () => {
+  test('a prompt in a session with a tree of two unfinished leaves carries a block naming both', async ($, on) => {
+    installWorld(on)
+    await start($)
+    await withTwoLeaves($)
+    const submitted = await submit($)
+    const block = (submitted.context ?? []).join('\n')
+    expect(block).toContain('refresh-api')
+    expect(block).toContain('retry')
+  })
+
+  test('with no tree the prompt carries no context from the mod', async ($, on) => {
+    installWorld(on)
+    await start($)
+    const submitted = await submit($)
+    expect(submitted.context ?? []).toHaveLength(0)
+  })
+
+  test('with an unreadable own file, the next prompt carries the storage notice and the one after does not', async ($, on) => {
+    const world = installWorld(on, { sessionId: 'broken' })
+    world.seed(`${CONFIG_DIR}/timeline/sessions/broken.json`, 'not json')
+    await start($)
+    const first = await submit($)
+    const second = await submit($)
+    expect(first.context ?? []).toHaveLength(1)
+    expect(second.context ?? []).toHaveLength(0)
+  })
+})
+
+describe('reminder', () => {
+  test('with the setting at 3, the third request answered with a tool use is followed by one reminder row', { options: { requestsBeforeReminder: 3 } }, async ($, on) => {
+    const world = installWorld(on)
+    const session = mock.session(on)
+    await start($)
+    await withTwoLeaves($)
+    world.respondWith([{ name: 'Bash' }])
+    await $.turn.start({ text: 'go', turnId: 't1' })
+    await step($, 't1', 0)
+    await step($, 't1', 1)
+    expect(session.appended()).toHaveLength(0)
+    await step($, 't1', 2)
+    expect(session.appended()).toHaveLength(1)
+    await step($, 't1', 3)
+    expect(session.appended()).toHaveLength(1)
+  })
+
+  test('a successful tasks call before the third request prevents the reminder', { options: { requestsBeforeReminder: 3 } }, async ($, on) => {
+    const world = installWorld(on)
+    const session = mock.session(on)
+    await start($)
+    await withTwoLeaves($)
+    world.respondWith([{ name: 'Bash' }])
+    await $.turn.start({ text: 'go', turnId: 't1' })
+    await step($, 't1', 0)
+    await step($, 't1', 1)
+    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'retry', done: [1, 2], note: 'Half' }] })
+    await step($, 't1', 2)
+    expect(session.appended()).toHaveLength(0)
+  })
+
+  test('subagent requests are not counted, and a new turn restarts the count', { options: { requestsBeforeReminder: 3 } }, async ($, on) => {
+    const world = installWorld(on)
+    const session = mock.session(on)
+    await start($)
+    await withTwoLeaves($)
+    world.respondWith([{ name: 'Bash' }])
+    await $.turn.start({ text: 'go', turnId: 't1' })
+    await step($, 't1', 0)
+    await step($, 't1', 1)
+    for (let i = 0; i < 5; i++) await step($, 'sub', i, 'agent-1')
+    await $.turn.start({ text: 'again', turnId: 't2' })
+    await step($, 't2', 0)
+    await step($, 't2', 1)
+    expect(session.appended()).toHaveLength(0)
+  })
+
+  test('a turn whose third request is the final answer appends nothing and submits nothing, during the turn or after', { options: { requestsBeforeReminder: 3 } }, async ($, on) => {
+    const world = installWorld(on)
+    const session = mock.session(on)
+    await start($)
+    await withTwoLeaves($)
+    await $.turn.start({ text: 'go', turnId: 't1' })
+    world.respondWith([{ name: 'Bash' }])
+    await step($, 't1', 0)
+    await step($, 't1', 1)
+    world.respondWith([])
+    await step($, 't1', 2)
+    await $.turn.complete({ turnId: 't1', reason: 'completed' } as never)
+    await $.classic.Stop({ stop_hook_active: false })
+    await world.clock.advance(120_000)
+    expect(session.appended()).toHaveLength(0)
+    expect(world.submitted).toHaveLength(0)
+  })
+})
+
+describe('built-in task tools', () => {
+  test('a tool list with TodoWrite and Bash comes back with Bash only', { plugins: [probe] }, async ($, on) => {
+    installWorld(on)
+    listingTools(on, ['TodoWrite', 'Bash', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet'])
+    await start($)
+    const listed = await $.command.run({ command: 'probe-tools', args: '', origin: { kind: 'composer' }, presentation: {} } as never)
+    expect(JSON.parse(listed.text ?? '[]')).toEqual(['Bash'])
+  })
+
+  test('with the setting on, both stay', { plugins: [probe], options: { keepBuiltinTaskTools: true } }, async ($, on) => {
+    installWorld(on)
+    listingTools(on, ['TodoWrite', 'Bash'])
+    await start($)
+    const listed = await $.command.run({ command: 'probe-tools', args: '', origin: { kind: 'composer' }, presentation: {} } as never)
+    expect(JSON.parse(listed.text ?? '[]')).toEqual(['TodoWrite', 'Bash'])
+  })
+})

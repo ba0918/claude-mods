@@ -25,6 +25,8 @@ export type World = {
   registeredTools: { name: string; isDeferred?: unknown; description: string; inputSchema: Record<string, unknown> }[]
   registeredCommands: string[]
   opened: { id: string; title?: string }[]
+  /** Texts of the prompts that reached the engine. */
+  submitted: string[]
   /** Tool uses the next `turn.step` response carries (none: a final answer). */
   respondWith: (toolUses: readonly ToolUseReply[]) => void
 }
@@ -73,6 +75,7 @@ export function installWorld(on: On, options: WorldOptions = {}): World {
     registeredTools: [],
     registeredCommands: [],
     opened: [],
+    submitted: [],
     respondWith: uses => {
       toolUses = uses
     },
@@ -163,7 +166,10 @@ export function installWorld(on: On, options: WorldOptions = {}): World {
   on('classic.PostToolUse', () => ({}))
   on('classic.PostToolUseFailure', () => ({}))
   on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'You are Claude Code.', scope: 'shared' as const }] }))
-  on('prompt.submit', (_, e) => ({ text: e.text, ...(e.context === undefined ? {} : { context: e.context }) }))
+  on('prompt.submit', (_, e) => {
+    world.submitted.push(e.text)
+    return { text: e.text, ...(e.context === undefined ? {} : { context: e.context }) }
+  })
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
   on('turn.step', async function* (_, e) {

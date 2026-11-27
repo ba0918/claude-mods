@@ -14,6 +14,10 @@ The `timeline` mod adapts code and prose from the following work.
   - `src/tools.ts`: the behaviour of the tree, tasks, pull and read tools and the wording of
     their descriptions (in `hooks/model/tools.ts` and `hooks/model/specs.ts`).
   - `src/receipts.ts`: the change summary of a task update (in `hooks/model/summary.ts`).
+  - `src/guidance.ts`: the standing instructions and the state attached at the start of a turn
+    (in `hooks/model/guidance.ts`).
+  - `src/reminders.ts`: counting the model's requests for the progress reminder (in
+    `hooks/model/guidance.ts` and `hooks/session/guide.ts`).
 
 ```
 MIT License

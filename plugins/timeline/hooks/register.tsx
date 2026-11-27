@@ -1,7 +1,9 @@
 import type { Register } from 'claude-code'
 
+import { builtinTaskTools, isPersonsPrompt, SECTION_ID, standingInstructions } from './model/guidance'
 import { settingsOf } from './model/settings'
 import { bind, endBinding, openPane } from './session/bind'
+import { countRequest, promptContext, restartCount } from './session/guide'
 import { serveTool } from './session/serve'
 import { noteTranscript } from './session/transcript'
 
@@ -51,6 +53,44 @@ export const register: Register = (on, options) => {
   on('tool.run', { tool: 'mcp__timeline__tasks' }, ($, e) => serveTool($, 'tasks', e, settings)).catch(() => ({ deny: FAILED }))
   on('tool.run', { tool: 'mcp__timeline__pull' }, ($, e) => serveTool($, 'pull', e, settings)).catch(() => ({ deny: FAILED }))
   on('tool.run', { tool: 'mcp__timeline__read' }, ($, e) => serveTool($, 'read', e, settings)).catch(() => ({ deny: FAILED }))
+
+  on('prompt.compose', async ($, e, next) => {
+    const composed = await next(e)
+    const binding = await bind($, settings)
+    if (!binding.isWorking) return composed
+    return { sections: [...composed.sections, { id: SECTION_ID, text: standingInstructions, scope: 'session' as const }] }
+  })
+
+  on('prompt.submit', async ($, e, next) => {
+    const binding = await bind($, settings)
+    if (!binding.isWorking || !isPersonsPrompt(e)) return next(e)
+    const context = await promptContext($, binding)
+    return next(context === undefined ? e : { ...e, context: [...(e.context ?? []), context] })
+  }).catch(($, e, next) => next(e))
+
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId !== undefined) return next(e)
+    const binding = await bind($, settings)
+    if (binding.isWorking) await restartCount($)
+    return next(e)
+  })
+
+  on('turn.step', async function* ($, e, next) {
+    const response = yield* next(e)
+    if (e.agentId === undefined) {
+      const binding = await bind($, settings)
+      if (binding.isWorking && binding.storage === 'ok') await countRequest($, settings, response.toolUses)
+    }
+    return response
+  })
+
+  on('tool.list', async ($, e, next) => {
+    const listed = await next(e)
+    if (settings.keepBuiltinTaskTools || listed.value === undefined) return listed
+    const child = await $.env.get('CLAUDE_CODE_CHILD_SESSION')
+    if (child !== undefined && child !== '') return listed
+    return { value: listed.value.filter(tool => !builtinTaskTools.has(tool.name)) }
+  })
 
   on('command.run', { command: 'timeline' }, async $ => {
     await bind($, settings)
