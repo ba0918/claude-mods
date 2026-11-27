@@ -15,6 +15,11 @@ At the prompt of a Claude Code terminal session:
 
 Answer `y` to add the marketplace, then choose a scope.
 
+## Mods
+
+- [timeline](plugins/timeline/README.md): a task tree the model maintains for each session, shown
+  in a bar above the prompt, a pane, a card under each update and a list of every live session.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE). A mod that adapts another work carries that work's notice in its
