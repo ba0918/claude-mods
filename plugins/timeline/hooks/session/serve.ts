@@ -6,10 +6,9 @@ import type { ToolName } from '../model/specs'
 import { serialize } from '../model/stored'
 import { runPull, runRead, runTasks, runTree } from '../model/tools'
 import type { SessionModel, ToolOutcome } from '../model/tools'
-import { changeActivity, changeReceipts, getReceipts, getRecord, setRecord } from '../state'
+import { changeActivity, changeReceipts, changeRecordValue, getReceipts, getRecord } from '../state'
 import { bind, openPane } from './bind'
 import { persist } from './storage'
-import type { TimelineRecord } from '../../types'
 
 export const STORAGE_UNAVAILABLE =
   'Timeline storage is unavailable for this session. Continue the ordinary work without creating a replacement tree.'
@@ -55,12 +54,16 @@ export async function serveTool(
   const outcome = run(name, { trees: record.trees, selected: record.selected }, inputOf(e), await $.clock.now())
   if (outcome.error !== undefined) return { deny: outcome.error }
   if (!isWrite || outcome.model === undefined) return { result: outcome.text }
-  const next: TimelineRecord = { ...record, trees: outcome.model.trees, selected: outcome.model.selected }
-  const sizeError = serialize({ ...next, lastWriteAt: 0 }).error
+  const { trees, selected } = outcome.model
+  const sizeError = serialize({ ...record, trees, selected, lastWriteAt: 0 }).error
   if (sizeError !== undefined) return { deny: sizeError }
+  const next = await changeRecordValue($, current => ({ ...current, trees, selected }))
+  if (next === null) return { deny: STORAGE_UNAVAILABLE }
   const writeError = await persist($, next)
-  if (writeError !== undefined) return { deny: writeError }
-  await setRecord($, next)
+  if (writeError !== undefined) {
+    await changeRecordValue($, current => ({ ...current, trees: record.trees, selected: record.selected }))
+    return { deny: writeError }
+  }
   await changeReceipts($, list => [...list, { id: e.tool_use_id, text: outcome.text }].slice(-RECEIPTS))
   if (name === 'tasks') await changeActivity($, activity => ({ ...activity, requestsSinceUpdate: 0 }))
   if (record.trees.length === 0 && next.trees.length > 0 && settings.openPaneAutomatically) await openPane($).catch(() => undefined)

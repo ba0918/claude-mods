@@ -4,7 +4,7 @@ import type { EngineInterface } from 'claude-code'
 import { sessionsFolder } from '../model/places'
 import { chooseDeletions, parse, serialize } from '../model/stored'
 import type { DeletionCandidate, StoredFile } from '../model/stored'
-import { changeBinding, getBinding, getRecord, setRecord } from '../state'
+import { changeBinding, changeRecordValue, getBinding } from '../state'
 import type { TimelineRecord } from '../../types'
 
 /**
@@ -48,12 +48,13 @@ export async function persist($: EngineInterface, record: TimelineRecord): Promi
 
 /** Applies a change to the bound record, keeps it in state and writes it when a file exists. */
 export async function changeRecord($: EngineInterface, change: (record: TimelineRecord) => TimelineRecord): Promise<void> {
-  const before = await getRecord($)
-  if (before === null) return
-  const after = change(before)
-  if (after === before) return
-  await setRecord($, after)
-  await persist($, after)
+  let isChanged = false
+  const after = await changeRecordValue($, current => {
+    const next = change(current)
+    isChanged = next !== current
+    return next
+  })
+  if (isChanged && after !== null) await persist($, after)
 }
 
 async function removeFile($: EngineInterface, path: string): Promise<void> {

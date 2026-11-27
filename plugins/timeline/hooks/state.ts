@@ -45,6 +45,11 @@ export async function setRecord($: EngineInterface, value: TimelineRecord | null
   await update($, recordAtom, () => value)
 }
 
+/** Applies a change to the record as it stands when written, so concurrent changes are not lost. */
+export async function changeRecordValue($: EngineInterface, change: (value: TimelineRecord) => TimelineRecord): Promise<TimelineRecord | null> {
+  return update($, recordAtom, value => (value === null ? null : change(value)))
+}
+
 export async function getReceipts($: EngineInterface): Promise<readonly TimelineReceipt[]> {
   return read($, receiptsAtom)
 }

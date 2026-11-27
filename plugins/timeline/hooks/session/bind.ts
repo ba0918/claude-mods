@@ -8,7 +8,7 @@ import { measureAll } from '../model/tasks'
 import { toolSpecs } from '../model/specs'
 import { changeActivity, changeBinding, changeReceipts, getBinding, getRecord, idleActivity, PANE_ID, setRecord, setStorageNoticePending } from '../state'
 import { refreshOthers } from './others'
-import { deleteOldFiles, fileName, persist, sessionsDir } from './storage'
+import { changeRecord, deleteOldFiles, fileName, persist, sessionsDir } from './storage'
 import type { TimelineBinding, TimelineRecord } from '../../types'
 
 /** What this module environment has already set up; a reload starts afresh. */
@@ -55,11 +55,8 @@ function arm($: EngineInterface): void {
 /** Writes the ended mark to the bound session's file, when it has one. */
 export async function endBinding($: EngineInterface): Promise<void> {
   const binding = await getBinding($)
-  const record = await getRecord($)
-  if (binding === null || record === null || !binding.isWorking || !binding.hasFile) return
-  const ended = { ...record, isEnded: true }
-  await setRecord($, ended)
-  await persist($, ended)
+  if (binding === null || !binding.isWorking || !binding.hasFile) return
+  await changeRecord($, record => (record.isEnded ? record : { ...record, isEnded: true }))
 }
 
 /** A stored session as it is bound again: not ended, and no turn running. */
