@@ -1,0 +1,62 @@
+// The values the mod keeps in `$.state` (declared in types/index.d.ts), and the
+// only functions that read and write them. A read while drawing subscribes the
+// drawing; a write redraws it.
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface } from 'claude-code'
+
+import type { TimelineActivity, TimelineBinding, TimelineReceipt, TimelineRecord } from '../types'
+
+const bindingAtom = atom({ plugin: 'timeline', key: 'binding' } as const, null)
+const recordAtom = atom({ plugin: 'timeline', key: 'record' } as const, null)
+const receiptsAtom = atom({ plugin: 'timeline', key: 'receipts' } as const, [])
+const activityAtom = atom({ plugin: 'timeline', key: 'activity' } as const, {
+  isTurnRunning: false,
+  isAwaitingPermission: false,
+  requestsSinceUpdate: 0,
+})
+const storageNoticeAtom = atom({ plugin: 'timeline', key: 'isStorageNoticePending' } as const, false)
+
+/** The pane's id, for `$.ui.open` and its `ui.render` matcher. */
+export const PANE_ID = 'timeline'
+
+export const idleActivity: TimelineActivity = { isTurnRunning: false, isAwaitingPermission: false, requestsSinceUpdate: 0 }
+
+export async function getBinding($: EngineInterface): Promise<TimelineBinding | null> {
+  return read($, bindingAtom)
+}
+
+export async function changeBinding($: EngineInterface, change: (value: TimelineBinding | null) => TimelineBinding | null): Promise<TimelineBinding | null> {
+  return update($, bindingAtom, change)
+}
+
+export async function getRecord($: EngineInterface): Promise<TimelineRecord | null> {
+  return read($, recordAtom)
+}
+
+export async function setRecord($: EngineInterface, value: TimelineRecord | null): Promise<void> {
+  await update($, recordAtom, () => value)
+}
+
+export async function getReceipts($: EngineInterface): Promise<readonly TimelineReceipt[]> {
+  return read($, receiptsAtom)
+}
+
+export async function changeReceipts($: EngineInterface, change: (value: readonly TimelineReceipt[]) => readonly TimelineReceipt[]): Promise<void> {
+  await update($, receiptsAtom, change)
+}
+
+export async function getActivity($: EngineInterface): Promise<TimelineActivity> {
+  return read($, activityAtom)
+}
+
+export async function changeActivity($: EngineInterface, change: (value: TimelineActivity) => TimelineActivity): Promise<TimelineActivity> {
+  return update($, activityAtom, change)
+}
+
+export async function isStorageNoticePending($: EngineInterface): Promise<boolean> {
+  return read($, storageNoticeAtom)
+}
+
+export async function setStorageNoticePending($: EngineInterface, value: boolean): Promise<void> {
+  await update($, storageNoticeAtom, () => value)
+}
