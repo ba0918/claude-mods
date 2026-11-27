@@ -5,6 +5,7 @@ import type { StoredFile } from '../hooks/model/stored'
 import { textOf } from './drawing'
 import { CONFIG_DIR, PROJECT_DIR, installWorld } from './world'
 import type { World } from './world'
+import { sessionFile } from '../hooks/model/places'
 
 const SURFACES = ['terminal', 'desktop'] as const
 
@@ -54,7 +55,7 @@ function seedOther(world: World, sessionId: string, state: StoredFile['state']):
     lastWriteAt: world.clock.now(),
     isEnded: false,
   }
-  world.seed(`${CONFIG_DIR}/timeline/sessions/${sessionId}.json`, serialize(file).text ?? '')
+  world.seed(sessionFile(CONFIG_DIR, sessionId), serialize(file).text ?? '')
 }
 
 describe('bar', () => {
@@ -130,7 +131,7 @@ describe('bar', () => {
 
   test('a session whose storage is unavailable draws one line saying so', async ($, on) => {
     const world = installWorld(on, { sessionId: 'broken' })
-    world.seed(`${CONFIG_DIR}/timeline/sessions/broken.json`, 'not json')
+    world.seed(sessionFile(CONFIG_DIR, 'broken'), 'not json')
     await start($)
     for (const surface of SURFACES) expect(await barText($, surface)).not.toBe('')
   })

@@ -3,9 +3,11 @@ import type { Engine } from 'claude-code/testing'
 import { serialize } from '../hooks/model/stored'
 import type { StoredFile } from '../hooks/model/stored'
 import { applyBatch } from '../hooks/model/tasks'
+import { dictionary } from '../hooks/view/look'
 import { textOf } from './drawing'
 import { CONFIG_DIR, PROJECT_DIR, installWorld } from './world'
 import type { World } from './world'
+import { PANE_ID, sessionFile } from '../hooks/model/places'
 
 const SURFACES = ['terminal', 'desktop'] as const
 
@@ -31,7 +33,7 @@ function seedOther(world: World, sessionId: string, state: StoredFile['state'], 
     lastWriteAt: world.clock.now(),
     isEnded,
   }
-  world.seed(`${CONFIG_DIR}/timeline/sessions/${sessionId}.json`, serialize(file).text ?? '')
+  world.seed(sessionFile(CONFIG_DIR, sessionId), serialize(file).text ?? '')
 }
 
 async function startWithTree($: Engine): Promise<void> {
@@ -42,7 +44,7 @@ async function startWithTree($: Engine): Promise<void> {
 }
 
 async function mountList($: Engine, surface: (typeof SURFACES)[number], placement: 'dock' | 'inline' = 'dock') {
-  const ui = await $.ui.mount({ plugin: 'timeline', surface, component: 'Pane', requestId: 'timeline', props: paneProps(placement) })
+  const ui = await $.ui.mount({ plugin: 'timeline', surface, component: 'Pane', requestId: PANE_ID, props: paneProps(placement) })
   const tab = (await ui.findAll({ type: 'Button', text: /All sessions/ }))[0]
   if (tab?.key !== undefined) await ui.press({ key: tab.key })
   return ui
@@ -80,7 +82,7 @@ describe('all sessions', () => {
     await ui.press({ key: block.key })
     const shown = textOf(await ui.drawn(), '\n')
     expect(shown).toContain('Purpose of Review seats.')
-    const back = (await ui.findAll({ type: 'Button', text: /Back/ }))[0]
+    const back = (await ui.findAll({ type: 'Button', text: dictionary('en').back }))[0]
     expect(back).toBeDefined()
     await ui.press({ key: back?.key ?? '' })
     expect(textOf(await ui.drawn(), '\n')).not.toContain('Purpose of Review seats.')

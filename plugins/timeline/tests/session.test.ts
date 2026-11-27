@@ -5,6 +5,7 @@ import type { StoredFile } from '../hooks/model/stored'
 import { parseReadResult, parseTasksResult } from '../hooks/model/tools'
 import { CONFIG_DIR, PROJECT_DIR, installWorld } from './world'
 import type { World } from './world'
+import { PANE_ID, sessionFile } from '../hooks/model/places'
 
 const TOOLS = ['mcp__timeline__tree', 'mcp__timeline__tasks', 'mcp__timeline__pull', 'mcp__timeline__read']
 
@@ -116,7 +117,7 @@ describe('storage', () => {
       lastWriteAt: world.clock.now() - 3_600_000,
       isEnded: true,
     }
-    world.seed(`${CONFIG_DIR}/timeline/sessions/resumed.json`, serialize(stored).text ?? '')
+    world.seed(sessionFile(CONFIG_DIR, 'resumed'), serialize(stored).text ?? '')
     await start($)
     await $.classic.SessionStart({ source: 'resume' })
     const { result } = await readTree($)
@@ -141,7 +142,7 @@ describe('storage', () => {
 
   test('with a stored file that is not JSON, read errors and the bytes are unchanged', async ($, on) => {
     const world = installWorld(on, { sessionId: 'broken' })
-    const path = `${CONFIG_DIR}/timeline/sessions/broken.json`
+    const path = sessionFile(CONFIG_DIR, 'broken')
     world.seed(path, '{"trees": [oops')
     await start($)
     const ran = await call($, 'mcp__timeline__read')
@@ -208,7 +209,7 @@ describe('opening the pane', () => {
     await start($)
     await startTree($)
     await startTree($)
-    expect(world.opened).toHaveLength(1)
+    expect(world.opened.map(open => open.id)).toEqual([PANE_ID])
   })
 
   test('with the setting off, creating the first tree opens no pane', { options: { openPaneAutomatically: false } }, async ($, on) => {
@@ -232,7 +233,7 @@ describe('opening the pane', () => {
       lastWriteAt: world.clock.now(),
       isEnded: true,
     }
-    world.seed(`${CONFIG_DIR}/timeline/sessions/resumed.json`, serialize(stored).text ?? '')
+    world.seed(sessionFile(CONFIG_DIR, 'resumed'), serialize(stored).text ?? '')
     await start($)
     expect(world.opened).toHaveLength(1)
   })

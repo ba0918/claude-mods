@@ -1,6 +1,7 @@
 // The session files on disk: where they are, writing one, deleting old ones.
 import type { EngineInterface } from 'claude-code'
 
+import { sessionsFolder } from '../model/places'
 import { chooseDeletions, parse, serialize } from '../model/stored'
 import type { DeletionCandidate, StoredFile } from '../model/stored'
 import { changeBinding, getBinding, getRecord, setRecord } from '../state'
@@ -14,7 +15,7 @@ export async function sessionsDir($: EngineInterface): Promise<string | undefine
   const configured = await $.env.get('CLAUDE_CONFIG_DIR')
   const home = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE'))
   const base = configured ? configured : home ? `${home.replace(/[\\/]+$/, '')}/.claude` : undefined
-  return base === undefined ? undefined : `${base.replace(/[\\/]+$/, '')}/timeline/sessions`
+  return base === undefined ? undefined : sessionsFolder(base)
 }
 
 export function fileName(sessionId: string): string {

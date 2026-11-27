@@ -1,11 +1,15 @@
 import { describe, expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import { parseReadResult } from '../hooks/model/tools'
+import { dictionary } from '../hooks/view/look'
 import { textOf } from './drawing'
 import { CONFIG_DIR, PROJECT_DIR, installWorld } from './world'
 import type { World } from './world'
+import { PANE_ID, sessionFile } from '../hooks/model/places'
 
 const SURFACES = ['terminal', 'desktop'] as const
+const EN = dictionary('en')
+const escape = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
 
 function paneProps(placement: 'dock' | 'inline' = 'dock') {
   return { title: 'Timeline', isFocused: true, bodyColumns: 60, placement, scroll: { offset: 0, bodyRows: 60 }, view: {} }
@@ -41,7 +45,7 @@ async function sampleTree($: Engine, world: World): Promise<void> {
 }
 
 async function mountPane($: Engine, surface: (typeof SURFACES)[number], placement: 'dock' | 'inline' = 'dock') {
-  return $.ui.mount({ plugin: 'timeline', surface, component: 'Pane', requestId: 'timeline', props: paneProps(placement) })
+  return $.ui.mount({ plugin: 'timeline', surface, component: 'Pane', requestId: PANE_ID, props: paneProps(placement) })
 }
 
 async function pressByText(ui: Awaited<ReturnType<typeof mountPane>>, text: RegExp, which: 'first' | 'last' = 'first') {
@@ -96,7 +100,7 @@ describe('this session, docked', () => {
         return text.slice(text.lastIndexOf('Plan'))
       }
       // The plan stays open across drawings once opened: what the pane shows is the session's.
-      if ((await ui.find({ type: 'Button', text: /branches/ })) !== undefined) await pressByText(ui, /branches/)
+      if ((await ui.find({ type: 'Button', text: escape(EN.branches(2)) })) !== undefined) await pressByText(ui, escape(EN.branches(2)))
       expect(await plan()).not.toContain('Read old tokens')
       await pressByText(ui, /Migrate tokens/, 'last')
       expect(await plan()).toContain('Read old tokens')
@@ -111,7 +115,7 @@ describe('this session, docked', () => {
     await start($)
     await sampleTree($, world)
     const ui = await mountPane($, 'terminal')
-    await pressByText(ui, /branches/)
+    await pressByText(ui, escape(EN.branches(2)))
     const text = textOf(await ui.drawn(), '\n')
     expect(text.indexOf('Retry on expiry', text.indexOf('Plan'))).toBeGreaterThan(-1)
     await ui.unmount()
@@ -126,7 +130,7 @@ describe('this session, docked', () => {
     const details = textOf(await ui.drawn(), '\n')
     expect(details).toContain('First retry works')
     expect(details).not.toContain('Trail')
-    await pressByText(ui, /Back/)
+    await pressByText(ui, escape(EN.back))
     expect(textOf(await ui.drawn(), '\n')).toContain('Trail')
     await ui.unmount()
   })
@@ -170,12 +174,12 @@ describe('opening', () => {
     await sampleTree($, world)
     expect(world.opened).toHaveLength(0)
     await $.command.run({ command: 'timeline', args: '', origin: { kind: 'composer' }, presentation: {} } as never)
-    expect(world.opened).toHaveLength(1)
+    expect(world.opened.map(open => open.id)).toEqual([PANE_ID])
   })
 
   test('with storage unavailable, This session shows only the one line of the bar', async ($, on) => {
     const world = installWorld(on, { sessionId: 'broken' })
-    world.seed(`${CONFIG_DIR}/timeline/sessions/broken.json`, 'not json')
+    world.seed(sessionFile(CONFIG_DIR, 'broken'), 'not json')
     await start($)
     const ui = await mountPane($, 'terminal')
     const text = textOf(await ui.drawn(), '\n')

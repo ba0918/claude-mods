@@ -2,6 +2,7 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 import { CONFIG_DIR, PROJECT_DIR, installWorld } from './world'
+import { sessionFile } from '../hooks/model/places'
 
 async function start($: Engine): Promise<void> {
   await $.session.start({ cwd: PROJECT_DIR, surface: 'terminal', isInteractive: true })
@@ -85,7 +86,7 @@ describe('state at the start of a turn', () => {
 
   test('with an unreadable own file, the next prompt carries the storage notice and the one after does not', async ($, on) => {
     const world = installWorld(on, { sessionId: 'broken' })
-    world.seed(`${CONFIG_DIR}/timeline/sessions/broken.json`, 'not json')
+    world.seed(sessionFile(CONFIG_DIR, 'broken'), 'not json')
     await start($)
     const first = await submit($)
     const second = await submit($)

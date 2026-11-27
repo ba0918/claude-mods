@@ -25,8 +25,7 @@ const viewAtom = atom({ plugin: 'timeline', key: 'view' } as const, {
   viewedSession: null,
 })
 
-/** The pane's id, for `$.ui.open` and its `ui.render` matcher. */
-export const PANE_ID = 'timeline'
+export { PANE_ID } from './model/places'
 
 export const idleActivity: TimelineActivity = { isTurnRunning: false, isAwaitingPermission: false, requestsSinceUpdate: 0 }
 

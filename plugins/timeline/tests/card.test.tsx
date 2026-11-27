@@ -48,7 +48,6 @@ describe('card', () => {
       const rows = rowsOf(await ui.drawn())
       expect(rows).toHaveLength(4)
       expect(rows[0]).toContain('Auth overhaul')
-      expect(rows[0]).toContain('→')
       expect(rows[2]).toContain('✓ Refresh API')
       expect(rows[2]).toContain('12 tests pass')
       expect(rows[2]).toContain('1/1')

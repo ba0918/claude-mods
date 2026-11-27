@@ -5,8 +5,11 @@ import type { StoredFile } from '../hooks/model/stored'
 import { applyBatch } from '../hooks/model/tasks'
 import type { Tree } from '../hooks/model/tasks'
 import { CONFIG_DIR, PROJECT_DIR, installWorld } from './world'
+import { sessionFile } from '../hooks/model/places'
+import { textOf } from './drawing'
 
 const NOW = 1_700_000_000_000
+const BAR_PROPS = { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 1, bodyColumns: 140, scroll: { offset: 0, bodyRows: 1 }, view: {} }
 const MINUTE = 60_000
 
 function tree(at: number): Tree {
@@ -60,15 +63,16 @@ describe('session list', () => {
 
 test('a file added for another session is read after ten seconds', async ($, on) => {
   const world = installWorld(on)
-  const read: string[][] = []
-  on('state.set', { plugin: 'timeline', key: 'others' }, (_, e, next) => {
-    read.push((e.value as readonly StoredFile[]).map(item => item.sessionId))
-    return next(e)
-  })
   await $.session.start({ cwd: PROJECT_DIR, surface: 'terminal', isInteractive: true })
-  const other = file('other', { lastWriteAt: world.clock.now() })
-  world.seed(`${CONFIG_DIR}/timeline/sessions/other.json`, serialize(other).text ?? '')
-  expect(read.flat()).not.toContain('other')
+  await $.tool.run({ tool: 'mcp__timeline__tree', tool_use_id: 'o-1', action: 'start', title: 'Own', description: 'Mine.' } as never)
+  const bar = async () => {
+    const ui = await $.ui.mount({ plugin: 'timeline', surface: 'terminal', component: 'AbovePrompt', props: BAR_PROPS })
+    const text = textOf(await ui.drawn())
+    await ui.unmount()
+    return text
+  }
+  world.seed(sessionFile(CONFIG_DIR, 'other'), serialize(file('other', { state: 'awaiting-permission', lastWriteAt: world.clock.now() })).text ?? '')
+  expect(await bar()).not.toContain('? 1')
   await world.clock.advance(10_000)
-  expect(read.at(-1)).toEqual(['other'])
+  expect(await bar()).toContain('? 1')
 })
