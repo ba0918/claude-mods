@@ -7,6 +7,9 @@ import { bind, endBinding, openPane } from './session/bind'
 import { countRequest, promptContext, restartCount } from './session/guide'
 import { serveTool } from './session/serve'
 import { noteTranscript } from './session/transcript'
+import { othersCounts, sessionView } from './session/views'
+import { barRow, storageLine } from './view/bar'
+import { dictionary } from './view/look'
 
 const FAILED = 'timeline failed to answer this call.'
 
@@ -124,5 +127,15 @@ export const register: Register = (on, options) => {
     await bind($, settings)
     await openPane($)
     return { text: 'Opened the timeline pane.' }
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.props.hasSurvey) return next(e)
+    const session = await sessionView($, settings)
+    const ui = $.ui.resolve(e)
+    const words = dictionary(settings.language)
+    if (session.kind === 'unavailable') return storageLine(ui, words, e.props.bodyColumns)
+    if (session.kind !== 'ok' || session.view === undefined) return next(e)
+    return barRow(ui, { view: session.view, others: othersCounts(session), columns: e.props.bodyColumns, words })
   })
 }
