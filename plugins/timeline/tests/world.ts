@@ -1,0 +1,186 @@
+// The engine beneath the mod, for tests: what a session, its file system and
+// its host answer. Every kit test of a bound session installs it on its `on`.
+import { mock } from 'claude-code/testing'
+import type { MockClock } from 'claude-code/testing'
+import type { On } from 'claude-code'
+
+export const CONFIG_DIR = '/config'
+export const PROJECT_DIR = '/work/project'
+
+export type ToolUseReply = { name: string; input?: unknown }
+
+export type World = {
+  clock: MockClock
+  /** Path to text, as the in-memory file system holds it. */
+  files: Map<string, string>
+  seed: (path: string, text: string, mtimeMs?: number) => void
+  read: (path: string) => string | undefined
+  remove: (path: string) => void
+  /** Paths in the order they were written. */
+  writes: string[]
+  setSessionId: (id: string) => void
+  sessionId: () => string
+  setMachine: (sysname: string) => void
+  processRuns: (readonly string[])[]
+  registeredTools: { name: string; isDeferred?: unknown; description: string; inputSchema: Record<string, unknown> }[]
+  registeredCommands: string[]
+  opened: { id: string; title?: string }[]
+  /** Tool uses the next `turn.step` response carries (none: a final answer). */
+  respondWith: (toolUses: readonly ToolUseReply[]) => void
+}
+
+export type WorldOptions = {
+  sessionId?: string
+  env?: Record<string, string>
+  now?: number
+}
+
+function parentOf(path: string): string {
+  const cut = path.lastIndexOf('/')
+  return cut <= 0 ? '/' : path.slice(0, cut)
+}
+
+export function installWorld(on: On, options: WorldOptions = {}): World {
+  const clock = mock.clock(on, { now: options.now ?? 1_700_000_000_000 })
+  mock.env(on, { CLAUDE_CONFIG_DIR: CONFIG_DIR, HOME: '/home/someone', ...(options.env ?? {}) })
+  const files = new Map<string, string>()
+  const mtimes = new Map<string, number>()
+  const writes: string[] = []
+  let sessionId = options.sessionId ?? 'session-a'
+  let sysname = 'Linux'
+  let toolUses: readonly ToolUseReply[] = []
+  const world: World = {
+    clock,
+    files,
+    seed: (path, text, mtimeMs) => {
+      files.set(path, text)
+      mtimes.set(path, mtimeMs ?? clock.now())
+    },
+    read: path => files.get(path),
+    remove: path => {
+      files.delete(path)
+      mtimes.delete(path)
+    },
+    writes,
+    setSessionId: id => {
+      sessionId = id
+    },
+    sessionId: () => sessionId,
+    setMachine: name => {
+      sysname = name
+    },
+    processRuns: [],
+    registeredTools: [],
+    registeredCommands: [],
+    opened: [],
+    respondWith: uses => {
+      toolUses = uses
+    },
+  }
+
+  on('fs.read', (_, e) => {
+    const text = files.get(e.path)
+    return text === undefined ? { deny: `${e.path} failed: ENOENT` } : { value: text }
+  })
+  on('fs.write', (_, e) => {
+    files.set(e.path, e.text)
+    mtimes.set(e.path, clock.now())
+    writes.push(e.path)
+    return { value: undefined }
+  })
+  on('fs.exists', (_, e) => ({
+    value: files.has(e.path) || [...files.keys()].some(path => path.startsWith(`${e.path}/`)),
+  }))
+  on('fs.list', (_, e) => {
+    const dir = (e.path ?? PROJECT_DIR).replace(/\/$/, '')
+    const isDir = [...files.keys()].some(path => path.startsWith(`${dir}/`))
+    if (!isDir) return { deny: `${dir} failed: ENOENT` }
+    const names = new Map<string, 'file' | 'dir'>()
+    for (const path of files.keys()) {
+      if (!path.startsWith(`${dir}/`)) continue
+      const rest = path.slice(dir.length + 1)
+      const name = rest.split('/')[0] ?? rest
+      names.set(name, rest.includes('/') ? 'dir' : 'file')
+    }
+    return {
+      value: [...names].map(([name, kind]) => ({
+        name,
+        kind,
+        size: kind === 'file' ? (files.get(`${dir}/${name}`)?.length ?? 0) : 0,
+        mtimeMs: kind === 'file' ? (mtimes.get(`${dir}/${name}`) ?? 0) : 0,
+        isLink: false,
+      })),
+    }
+  })
+  on('fs.stat', (_, e) => {
+    if (files.has(e.path)) {
+      return {
+        value: {
+          kind: 'file' as const,
+          size: files.get(e.path)?.length ?? 0,
+          mtimeMs: mtimes.get(e.path) ?? 0,
+          isLink: false,
+        },
+      }
+    }
+    if ([...files.keys()].some(path => parentOf(path).startsWith(e.path))) {
+      return { value: { kind: 'dir' as const, size: 0, mtimeMs: 0, isLink: false } }
+    }
+    return { deny: `${e.path} failed: ENOENT` }
+  })
+  on('session.id', () => ({ value: sessionId }))
+  on('session.cwd', () => ({ value: PROJECT_DIR }))
+  on('session.machine', () => ({
+    value: { sysname, release: '1', machine: 'x86_64', packageManagers: [], runtimes: [] },
+  }))
+  on('process.run', (_, e) => {
+    world.processRuns.push([...e.argv])
+    return {
+      value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
+    }
+  })
+  on('tool.register', (_, e) => {
+    world.registeredTools = [...world.registeredTools.filter(tool => tool.name !== e.name), e]
+    return { value: { tool: `mcp__timeline__${e.name}` } }
+  })
+  on('command.register', (_, e) => {
+    world.registeredCommands = [...world.registeredCommands.filter(name => name !== e.name), e.name]
+    return { value: { command: e.name } }
+  })
+  on('ui.open', (_, e) => {
+    world.opened.push({ id: e.id, title: e.title })
+    return { value: { isPlaced: true } }
+  })
+
+  // Event bottoms: what the engine itself answers.
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
+  on('classic.SessionStart', () => ({}))
+  on('classic.UserPromptSubmit', () => ({}))
+  on('classic.Stop', () => ({}))
+  on('classic.PermissionRequest', () => ({}))
+  on('classic.PermissionDenied', () => ({}))
+  on('classic.PostToolUse', () => ({}))
+  on('classic.PostToolUseFailure', () => ({}))
+  on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'You are Claude Code.', scope: 'shared' as const }] }))
+  on('prompt.submit', (_, e) => ({ text: e.text, ...(e.context === undefined ? {} : { context: e.context }) }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', () => ({ text: '' }))
+  on('turn.step', async function* (_, e) {
+    const uses = toolUses
+    for (const [index, use] of uses.entries()) {
+      yield { kind: 'tool' as const, index, id: `tu-step-${e.index}-${index}`, name: use.name }
+    }
+    return {
+      turnId: e.turnId,
+      index: e.index,
+      answer: uses.length === 0 ? 'done' : '',
+      toolUses: uses.map(use => ({ name: use.name, input: use.input ?? {} })),
+      stopReason: uses.length === 0 ? ('end_turn' as const) : ('tool_use' as const),
+      usage: null,
+    }
+  })
+  on('tool.offer', () => ({ isOffered: true }))
+  on('tool.run', () => ({ result: 'ran' }))
+  return world
+}
