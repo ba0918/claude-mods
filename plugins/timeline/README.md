@@ -1,0 +1,74 @@
+# timeline
+
+English | [日本語](README.ja.md)
+
+A Claude Code mod that gives each session a task tree the model maintains: the goal, its
+purpose, the tasks under it, and a note for every change. When you run several sessions and come
+back after a while, you can see at a glance what each one is doing, why, and what happened
+meanwhile.
+
+## Installing
+
+At the prompt of a Claude Code terminal session:
+
+```
+/plugin install timeline --marketplace ba0918/claude-mods
+```
+
+Answer `y` to add the marketplace, then choose a scope.
+
+## What it shows
+
+- **The bar** above the prompt: the task in progress, the tree's title, the number of new
+  changes since your last prompt, blocked tasks, how many of your other sessions are waiting for
+  a permission answer (`?`) or for your prompt (`❯`), and the tree's progress.
+- **The pane** (`/timeline`): the tree's purpose, progress, the active and blocked tasks with
+  their notes, the trail of changes newest first, and the plan. Press a task or a trail entry to
+  read its details. The All sessions tab lists every live session that has a tree; press one to
+  read its tree.
+- **A card** under each task update in the conversation: what changed and the progress before
+  and after.
+
+The pane opens by itself when the first tree is created, or when a session starts or resumes
+with a stored tree, on a terminal at least 144 columns wide. Below that width, open it with
+`/timeline`.
+
+## How it works
+
+The model gets four tools, `mcp__timeline__tree`, `mcp__timeline__tasks`, `mcp__timeline__pull`
+and `mcp__timeline__read`, and a standing instruction to plan substantive work in a tree and keep
+it up to date. The built-in task tools (`TodoWrite` and the `Task*` tools) are taken out of the
+tool list so the record stays in one place. Subagents are not given the tools; the main
+conversation records what it delegates.
+
+Each session's trees are stored in one file under the Claude Code configuration directory
+(`CLAUDE_CONFIG_DIR`, or `~/.claude`), in `timeline/sessions/`. `--resume` shows the same trees;
+`/clear` starts with none. Once Claude Code has deleted a session's transcript, that session's
+file is deleted when another session starts. Nothing is written in your working directory. In a
+session started from inside another session (`CLAUDE_CODE_CHILD_SESSION` set), the mod does
+nothing.
+
+## Settings
+
+In `/config`:
+
+| Setting | Values | Default |
+|---|---|---|
+| Language of the interface | `en`, `ja` | `en` |
+| Keep built-in task tools | on, off | off |
+| Open the pane automatically | on, off | on |
+| Requests before a reminder | a positive integer | 24 |
+
+The language changes only what the mod draws; task text is shown as the model wrote it. The
+reminder asks the model to save its progress after that many requests within one turn without a
+task update.
+
+## Credits
+
+The task model, its computations, the tool behaviour and the guidance are adapted from the
+Timeline package of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
+(`packages/experimental/timeline`, MIT). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Licence
+
+MIT, as the repository: see [LICENSE](../../LICENSE).
