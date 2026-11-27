@@ -12,7 +12,7 @@ import { barRow, storageLine } from './view/bar'
 import { cardBlock, summaryOf } from './view/card'
 import { paneTree } from './view/panel'
 import type { PanelActions } from './view/panel'
-import { changeView, getView, PANE_ID } from './state'
+import { changeView, getBinding, getView, PANE_ID } from './state'
 import { dictionary } from './view/look'
 
 const FAILED = 'timeline failed to answer this call.'
@@ -148,6 +148,8 @@ export const register: Register = (on, options) => {
     if (isExpanded === true || isErrored || isInterrupted || isRunning) return next(e)
     const data = summaryOf(output)
     if (data === undefined) return next(e)
+    const binding = await getBinding($)
+    if (binding !== null && !binding.isWorking) return next(e)
     return cardBlock($.ui.resolve(e), data, dictionary(settings.language), e.viewport?.columns ?? 80)
   })
 

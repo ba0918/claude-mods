@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
+import { emptyModel, runTasks, runTree } from '../hooks/model/tools'
 import { rowsOf, textOf } from './drawing'
 import { PROJECT_DIR, installWorld } from './world'
 
@@ -83,6 +84,18 @@ describe('card', () => {
         expect(textOf(await ui.drawn())).not.toContain('━')
         await ui.unmount()
       }
+    }
+  })
+
+  test('in a child session the card draws nothing', async ($, on) => {
+    installWorld(on, { env: { CLAUDE_CODE_CHILD_SESSION: '1' } })
+    await $.session.start({ cwd: PROJECT_DIR, surface: 'terminal', isInteractive: true })
+    const tree = runTree(emptyModel, { action: 'start', title: 'T', description: 'D' }, 0, () => 'tree-1').model ?? emptyModel
+    const output = runTasks(tree, { tasks: [{ id: 'a', title: 'A' }] }, 1).text
+    for (const surface of SURFACES) {
+      const ui = await mountCard($, surface, toolUse(output))
+      expect(await ui.keepsBeneath()).toBe(true)
+      await ui.unmount()
     }
   })
 })
