@@ -78,6 +78,22 @@ export type TimelineActivity = {
 /** Another live session's stored file, as last read. */
 export type TimelineOtherSession = TimelineRecord & { lastWriteAt: number }
 
+/**
+ * What the pane shows, changed only by the person's presses: the tab, the
+ * tree shown (null: the selected one), whether the plan is open, groups
+ * opened or closed by hand (by tree, then task), and the task whose details
+ * are open.
+ */
+export type TimelineView = {
+  tab: 'this' | 'all'
+  viewedTree: string | null
+  isPlanOpen: boolean
+  groups: Readonly<Record<string, Readonly<Record<string, boolean>>>>
+  details: string | null
+  /** Another session shown read-only from the session list. */
+  viewedSession: string | null
+}
+
 declare module 'claude-code' {
   interface PluginState {
     timeline: {
@@ -87,6 +103,7 @@ declare module 'claude-code' {
       activity: TimelineActivity
       isStorageNoticePending: boolean
       others: readonly TimelineOtherSession[]
+      view: TimelineView
     }
   }
 }

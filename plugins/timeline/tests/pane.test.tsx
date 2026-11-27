@@ -1,0 +1,202 @@
+import { describe, expect, test } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
+import { parseReadResult } from '../hooks/model/tools'
+import { textOf } from './drawing'
+import { CONFIG_DIR, PROJECT_DIR, installWorld } from './world'
+import type { World } from './world'
+
+const SURFACES = ['terminal', 'desktop'] as const
+
+function paneProps(placement: 'dock' | 'inline' = 'dock') {
+  return { title: 'Timeline', isFocused: true, bodyColumns: 60, placement, scroll: { offset: 0, bodyRows: 60 }, view: {} }
+}
+
+let calls = 0
+
+async function call($: Engine, tool: string, input: Record<string, unknown> = {}) {
+  const ran = await $.tool.run({ tool, tool_use_id: `p-${++calls}`, ...input } as never)
+  if (ran.deny !== undefined) throw new Error(ran.deny)
+  return ran
+}
+
+async function start($: Engine): Promise<void> {
+  await $.session.start({ cwd: PROJECT_DIR, surface: 'terminal', isInteractive: true })
+}
+
+/** A tree with a description, an active leaf with a note and three revisions of that leaf. */
+async function sampleTree($: Engine, world: World): Promise<void> {
+  await call($, 'mcp__timeline__tree', { action: 'start', title: 'Auth overhaul', description: 'Stop users being logged out when the token expires.' })
+  await call($, 'mcp__timeline__tasks', {
+    tasks: [
+      { id: 'refresh', title: 'Token refresh' },
+      { id: 'retry', title: 'Retry on expiry', parent: 'refresh', done: [0, 3] },
+      { id: 'migrate', title: 'Migrate tokens' },
+      { id: 'old', title: 'Read old tokens', parent: 'migrate' },
+    ],
+  })
+  await world.clock.advance(60_000)
+  await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'retry', done: [1, 3], note: 'First retry works' }] })
+  await world.clock.advance(60_000)
+  await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'retry', done: [2, 3], note: 'Cap at 3 retries' }] })
+}
+
+async function mountPane($: Engine, surface: (typeof SURFACES)[number], placement: 'dock' | 'inline' = 'dock') {
+  return $.ui.mount({ plugin: 'timeline', surface, component: 'Pane', requestId: 'timeline', props: paneProps(placement) })
+}
+
+async function pressByText(ui: Awaited<ReturnType<typeof mountPane>>, text: RegExp, which: 'first' | 'last' = 'first') {
+  const buttons = await ui.findAll({ type: 'Button', text })
+  const button = which === 'first' ? buttons[0] : buttons.at(-1)
+  if (button?.key === undefined) throw new Error(`no button showing ${text}`)
+  await ui.press({ key: button.key })
+}
+
+describe('this session, docked', () => {
+  test('the description is above the bar, the note inside the active block, and the trail newest first', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    for (const surface of SURFACES) {
+      const ui = await mountPane($, surface)
+      const text = textOf(await ui.drawn(), '\n')
+      const description = text.indexOf('Stop users being logged out')
+      expect(description).toBeGreaterThan(-1)
+      expect(description).toBeLessThan(text.indexOf('━'))
+      const active = text.indexOf('\nactive')
+      expect(active).toBeGreaterThan(-1)
+      expect(text.indexOf('Cap at 3 retries', active)).toBeGreaterThan(active)
+      const trail = text.indexOf('Trail')
+      const newest = text.indexOf('Cap at 3 retries', trail)
+      const middle = text.indexOf('First retry works', trail)
+      expect(newest).toBeGreaterThan(trail)
+      expect(middle).toBeGreaterThan(newest)
+      await ui.unmount()
+    }
+  })
+
+  test('with the language ja the section headings read 作業中, 待ち, 経緯, 計画', { options: { language: 'ja' } }, async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'old', status: 'blocked', note: 'Waiting for infra' }] })
+    const ui = await mountPane($, 'terminal')
+    const text = textOf(await ui.drawn(), '\n')
+    for (const heading of ['作業中', '待ち', '経緯', '計画']) expect(text).toContain(heading)
+    await ui.unmount()
+  })
+
+  test('pressing a closed group shows its children; pressing it again hides them', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    for (const surface of SURFACES) {
+      const ui = await mountPane($, surface)
+      const plan = async () => {
+        const text = textOf(await ui.drawn(), '\n')
+        return text.slice(text.lastIndexOf('Plan'))
+      }
+      // The plan stays open across drawings once opened: what the pane shows is the session's.
+      if ((await ui.find({ type: 'Button', text: /branches/ })) !== undefined) await pressByText(ui, /branches/)
+      expect(await plan()).not.toContain('Read old tokens')
+      await pressByText(ui, /Migrate tokens/, 'last')
+      expect(await plan()).toContain('Read old tokens')
+      await pressByText(ui, /Migrate tokens/, 'last')
+      expect(await plan()).not.toContain('Read old tokens')
+      await ui.unmount()
+    }
+  })
+
+  test('a group with an active leaf below it is open when the plan opens', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    const ui = await mountPane($, 'terminal')
+    await pressByText(ui, /branches/)
+    const text = textOf(await ui.drawn(), '\n')
+    expect(text.indexOf('Retry on expiry', text.indexOf('Plan'))).toBeGreaterThan(-1)
+    await ui.unmount()
+  })
+
+  test('pressing a leaf shows its details with its revisions, and a back control returns', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    const ui = await mountPane($, 'terminal')
+    await pressByText(ui, /Retry on expiry/)
+    const details = textOf(await ui.drawn(), '\n')
+    expect(details).toContain('First retry works')
+    expect(details).not.toContain('Trail')
+    await pressByText(ui, /Back/)
+    expect(textOf(await ui.drawn(), '\n')).toContain('Trail')
+    await ui.unmount()
+  })
+
+  test("pressing a second tree in the header shows it and leaves the model's selected tree unchanged", async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await call($, 'mcp__timeline__tree', { action: 'start', title: 'Second goal', description: 'Another purpose.' })
+    await sampleTree($, world)
+    const selected = parseReadResult(String((await call($, 'mcp__timeline__read')).result))?.selectedTree
+    const ui = await mountPane($, 'terminal')
+    await pressByText(ui, /Second goal/)
+    expect(textOf(await ui.drawn(), '\n')).toContain('Another purpose.')
+    expect(parseReadResult(String((await call($, 'mcp__timeline__read')).result))?.selectedTree).toBe(selected)
+    await ui.unmount()
+  })
+})
+
+describe('this session, narrow', () => {
+  test('inline, the pane contains the tabs and no trail or plan section', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    for (const surface of SURFACES) {
+      const ui = await mountPane($, surface, 'inline')
+      const text = textOf(await ui.drawn(), '\n')
+      expect(text).toContain('This session')
+      expect(text).toContain('All sessions')
+      expect(text).not.toContain('Trail')
+      expect(text).not.toContain('Plan')
+      expect(text).toContain('Retry on expiry')
+      await ui.unmount()
+    }
+  })
+})
+
+describe('opening', () => {
+  test('with the setting off, /timeline opens the pane', { options: { openPaneAutomatically: false } }, async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    expect(world.opened).toHaveLength(0)
+    await $.command.run({ command: 'timeline', args: '', origin: { kind: 'composer' }, presentation: {} } as never)
+    expect(world.opened).toHaveLength(1)
+  })
+
+  test('with storage unavailable, This session shows only the one line of the bar', async ($, on) => {
+    const world = installWorld(on, { sessionId: 'broken' })
+    world.seed(`${CONFIG_DIR}/timeline/sessions/broken.json`, 'not json')
+    await start($)
+    const ui = await mountPane($, 'terminal')
+    const text = textOf(await ui.drawn(), '\n')
+    expect(text).not.toContain('Trail')
+    expect(text).toContain('All sessions')
+    await ui.unmount()
+  })
+})
+
+describe('tabs', () => {
+  test('a tab switches by press and by its digit', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    const ui = await mountPane($, 'terminal')
+    const tabs = await ui.findAll({ type: 'Button', text: /sessions?$/i })
+    expect(tabs.map(tab => tab.props.hotkey)).toEqual(['1', '2'])
+    await pressByText(ui, /All sessions/)
+    expect(textOf(await ui.drawn(), '\n')).not.toContain('Trail')
+    await pressByText(ui, /This session/)
+    expect(textOf(await ui.drawn(), '\n')).toContain('Trail')
+    await ui.unmount()
+  })
+})

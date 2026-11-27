@@ -4,7 +4,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { TimelineActivity, TimelineBinding, TimelineOtherSession, TimelineReceipt, TimelineRecord } from '../types'
+import type { TimelineActivity, TimelineBinding, TimelineOtherSession, TimelineReceipt, TimelineRecord, TimelineView } from '../types'
 
 const bindingAtom = atom({ plugin: 'timeline', key: 'binding' } as const, null)
 const recordAtom = atom({ plugin: 'timeline', key: 'record' } as const, null)
@@ -16,6 +16,14 @@ const activityAtom = atom({ plugin: 'timeline', key: 'activity' } as const, {
 })
 const storageNoticeAtom = atom({ plugin: 'timeline', key: 'isStorageNoticePending' } as const, false)
 const othersAtom = atom({ plugin: 'timeline', key: 'others' } as const, [])
+const viewAtom = atom({ plugin: 'timeline', key: 'view' } as const, {
+  tab: 'this',
+  viewedTree: null,
+  isPlanOpen: false,
+  groups: {},
+  details: null,
+  viewedSession: null,
+})
 
 /** The pane's id, for `$.ui.open` and its `ui.render` matcher. */
 export const PANE_ID = 'timeline'
@@ -68,4 +76,13 @@ export async function getOthers($: EngineInterface): Promise<readonly TimelineOt
 
 export async function setOthers($: EngineInterface, value: readonly TimelineOtherSession[]): Promise<void> {
   await update($, othersAtom, () => value)
+}
+
+export async function getView($: EngineInterface): Promise<TimelineView> {
+  return read($, viewAtom)
+}
+
+/** Changes what the pane shows; called from a press, never while drawing. */
+export async function changeView($: EngineInterface, change: (value: TimelineView) => TimelineView): Promise<void> {
+  await update($, viewAtom, change)
 }

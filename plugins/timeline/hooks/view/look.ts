@@ -44,6 +44,7 @@ export type Dictionary = {
   details: string
   history: string
   noSessions: string
+  noTree: string
   ago: (ms: number) => string
   elapsed: (ms: number) => string
 }
@@ -75,6 +76,7 @@ const en: Dictionary = {
   details: 'Details',
   history: 'History',
   noSessions: 'No live session has a tree.',
+  noTree: 'No task tree in this session yet.',
   ago: ms => (ms < 60_000 ? 'now' : `${duration(ms, { d: 'd', h: 'h', m: 'm' })} ago`),
   elapsed: ms => duration(ms, { d: 'd', h: 'h', m: 'm' }),
 }
@@ -98,6 +100,7 @@ const ja: Dictionary = {
   details: '詳細',
   history: '履歴',
   noSessions: 'ツリーのある稼働中のセッションはありません。',
+  noTree: 'このセッションにはまだタスクツリーがありません。',
   ago: ms => (ms < 60_000 ? '今' : `${duration(ms, { d: '日', h: '時間', m: '分' })}前`),
   elapsed: ms => duration(ms, { d: '日', h: '時間', m: '分' }),
 }
