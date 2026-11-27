@@ -53,9 +53,13 @@ export function treeView(tree: Tree, lastPromptAt: number | null): TreeView {
   }
 }
 
-/** `done` as `completed/total`, or undefined when it is the default `[0, 1]`. */
+/**
+ * `done` as `completed/total`, or undefined for a single unit: `[0, 1]`, and
+ * `[1, 1]`, which a task set to done from `[0, 1]` holds and which shows as
+ * its status label.
+ */
 export function doneText(task: Pick<Task, 'done'>): string | undefined {
-  return task.done[0] === 0 && task.done[1] === 1 ? undefined : `${task.done[0]}/${task.done[1]}`
+  return task.done[1] === 1 && (task.done[0] === 0 || task.done[0] === 1) ? undefined : `${task.done[0]}/${task.done[1]}`
 }
 
 export function selectedTree(record: { trees: readonly Tree[]; selected: string | null }): Tree | undefined {

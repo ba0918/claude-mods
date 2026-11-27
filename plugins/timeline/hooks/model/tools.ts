@@ -2,7 +2,7 @@
 import { summarize } from './summary'
 import type { Summary } from './summary'
 import { applyBatch, limits, measureAll, statuses } from './tasks'
-import type { Patch, Status, Tree } from './tasks'
+import type { Parts, Patch, Status, Tree } from './tasks'
 
 export type SessionModel = { trees: readonly Tree[]; selected: string | null }
 
@@ -140,6 +140,8 @@ export type TasksResult = {
   tree: string
   progress: number
   status: Exclude<Status, 'retired'>
+  /** The tree's bar shares after the batch, for the card. */
+  parts: Parts
   summary?: Summary
 }
 
@@ -184,6 +186,7 @@ export function runTasks(model: SessionModel, input: unknown, now: number): Tool
       tree: after.id,
       progress: measured?.progress ?? 0,
       status: measured?.status ?? 'pending',
+      parts: measured?.parts ?? { done: 0, active: 0, blocked: 0, rest: 1 },
       ...(summary === undefined ? {} : { summary }),
     }
     const next: SessionModel = { trees: model.trees.map(item => (item.id === after.id ? after : item)), selected: after.id }

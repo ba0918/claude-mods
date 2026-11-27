@@ -9,6 +9,7 @@ import { serveTool } from './session/serve'
 import { noteTranscript } from './session/transcript'
 import { othersCounts, sessionView } from './session/views'
 import { barRow, storageLine } from './view/bar'
+import { cardBlock, summaryOf } from './view/card'
 import { dictionary } from './view/look'
 
 const FAILED = 'timeline failed to answer this call.'
@@ -137,5 +138,13 @@ export const register: Register = (on, options) => {
     if (session.kind === 'unavailable') return storageLine(ui, words, e.props.bodyColumns)
     if (session.kind !== 'ok' || session.view === undefined) return next(e)
     return barRow(ui, { view: session.view, others: othersCounts(session), columns: e.props.bodyColumns, words })
+  })
+
+  on('ui.render', { component: 'ToolUse', props: { tool: 'mcp__timeline__tasks' } }, async ($, e, next) => {
+    const { isExpanded, isErrored, isInterrupted, isRunning, output } = e.props
+    if (isExpanded === true || isErrored || isInterrupted || isRunning) return next(e)
+    const data = summaryOf(output)
+    if (data === undefined) return next(e)
+    return cardBlock($.ui.resolve(e), data, dictionary(settings.language), e.viewport?.columns ?? 80)
   })
 }

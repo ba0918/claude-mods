@@ -1,0 +1,88 @@
+import { describe, expect, test } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
+import { rowsOf, textOf } from './drawing'
+import { PROJECT_DIR, installWorld } from './world'
+
+const SURFACES = ['terminal', 'desktop'] as const
+
+async function started($: Engine): Promise<void> {
+  await $.session.start({ cwd: PROJECT_DIR, surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'mcp__timeline__tree', action: 'start', title: 'Auth overhaul', description: 'Stop logouts.' } as never)
+}
+
+async function tasksCall($: Engine, tasks: unknown[]) {
+  const ran = await $.tool.call({ tool: 'mcp__timeline__tasks', tasks } as never)
+  if (ran.deny !== undefined) throw new Error(ran.deny)
+  return ran.result
+}
+
+function toolUse(output: unknown, overrides: Record<string, unknown> = {}) {
+  return {
+    tool_use_id: 'card-1',
+    tool: 'mcp__timeline__tasks',
+    input: {},
+    isRunning: false,
+    isErrored: false,
+    isInterrupted: false,
+    output,
+    ...overrides,
+  }
+}
+
+async function mountCard($: Engine, surface: (typeof SURFACES)[number], props: ReturnType<typeof toolUse>) {
+  return $.ui.mount({ plugin: 'timeline', surface, component: 'ToolUse', props: props as never, requestId: 'card-1', viewport: { columns: 80, rows: 40 } as never })
+}
+
+describe('card', () => {
+  test('a summary listing two of two changed draws the title row, the bar and two task rows', async ($, on) => {
+    installWorld(on)
+    await started($)
+    await tasksCall($, [{ id: 'g', title: 'Group' }, { id: 'a', title: 'Refresh API', parent: 'g', status: 'active' }])
+    const output = await tasksCall($, [
+      { id: 'a', status: 'done', note: '12 tests pass' },
+      { id: 'b', title: 'Retry on expiry', parent: 'g', done: [2, 3] },
+    ])
+    for (const surface of SURFACES) {
+      const ui = await mountCard($, surface, toolUse(output))
+      const rows = rowsOf(await ui.drawn())
+      expect(rows).toHaveLength(4)
+      expect(rows[0]).toContain('Auth overhaul')
+      expect(rows[0]).toContain('→')
+      expect(rows[2]).toContain('✓ Refresh API')
+      expect(rows[2]).toContain('12 tests pass')
+      expect(rows[2]).toContain('done')
+      expect(rows[3]).toContain('Retry on expiry')
+      expect(rows[3]).toContain('2/3')
+      await ui.unmount()
+    }
+  })
+
+  test('a summary listing six of eight draws a seventh task row saying two more', async ($, on) => {
+    installWorld(on)
+    await started($)
+    const output = await tasksCall($, Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, title: `Task ${i}` })))
+    for (const surface of SURFACES) {
+      const ui = await mountCard($, surface, toolUse(output))
+      const rows = rowsOf(await ui.drawn())
+      expect(rows).toHaveLength(9)
+      expect(rows[8]).toContain('2')
+      await ui.unmount()
+    }
+  })
+
+  test('the expanded view, a failed call and a call without a summary keep the engine row', async ($, on) => {
+    installWorld(on)
+    await started($)
+    await tasksCall($, [{ id: 'a', title: 'A' }])
+    const changed = await tasksCall($, [{ id: 'a', status: 'active' , note: 'Begun'}])
+    const unchanged = await tasksCall($, [{ id: 'a', note: 'Begun' }])
+    for (const surface of SURFACES) {
+      for (const props of [toolUse(changed, { isExpanded: true }), toolUse('Task "x": bad', { isErrored: true }), toolUse(unchanged)]) {
+        const ui = await mountCard($, surface, props)
+        expect(await ui.keepsBeneath()).toBe(true)
+        expect(textOf(await ui.drawn())).not.toContain('━')
+        await ui.unmount()
+      }
+    }
+  })
+})
