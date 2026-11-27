@@ -1,0 +1,102 @@
+import { describe, expect, test } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
+import { serialize } from '../hooks/model/stored'
+import type { StoredFile } from '../hooks/model/stored'
+import { applyBatch } from '../hooks/model/tasks'
+import { textOf } from './drawing'
+import { CONFIG_DIR, PROJECT_DIR, installWorld } from './world'
+import type { World } from './world'
+
+const SURFACES = ['terminal', 'desktop'] as const
+
+function paneProps(placement: 'dock' | 'inline') {
+  return { title: 'Timeline', isFocused: true, bodyColumns: 60, placement, scroll: { offset: 0, bodyRows: 60 }, view: {} }
+}
+
+function seedOther(world: World, sessionId: string, state: StoredFile['state'], title: string, isEnded = false): void {
+  const tree = applyBatch(
+    { id: `tree-${sessionId}`, title, description: `Purpose of ${title}.`, createdAt: 0, tasks: [] },
+    [{ id: 'x', title: `Leaf of ${title}`, status: 'active' }],
+    world.clock.now() - 60_000,
+  ).tree
+  const file: StoredFile = {
+    sessionId,
+    trees: tree === undefined ? [] : [tree],
+    selected: `tree-${sessionId}`,
+    transcriptPath: null,
+    transcriptSeen: false,
+    cwd: `/work/${sessionId}`,
+    lastPromptAt: null,
+    state,
+    lastWriteAt: world.clock.now(),
+    isEnded,
+  }
+  world.seed(`${CONFIG_DIR}/timeline/sessions/${sessionId}.json`, serialize(file).text ?? '')
+}
+
+async function startWithTree($: Engine): Promise<void> {
+  await $.session.start({ cwd: PROJECT_DIR, surface: 'terminal', isInteractive: true })
+  await $.tool.run({ tool: 'mcp__timeline__tree', tool_use_id: 'l-1', action: 'start', title: 'Own goal', description: 'Mine.' } as never)
+  await $.prompt.submit({ text: 'go', wait: false, origin: { kind: 'composer' } } as never)
+  await $.turn.start({ text: 'go', turnId: 't1' })
+}
+
+async function mountList($: Engine, surface: (typeof SURFACES)[number], placement: 'dock' | 'inline' = 'dock') {
+  const ui = await $.ui.mount({ plugin: 'timeline', surface, component: 'Pane', requestId: 'timeline', props: paneProps(placement) })
+  const tab = (await ui.findAll({ type: 'Button', text: /All sessions/ }))[0]
+  if (tab?.key !== undefined) await ui.press({ key: tab.key })
+  return ui
+}
+
+describe('all sessions', () => {
+  test('two live sessions are listed with the one awaiting permission first; an ended one is not', async ($, on) => {
+    const world = installWorld(on)
+    seedOther(world, 'kotowari', 'awaiting-permission', 'Review seats')
+    seedOther(world, 'finished', 'awaiting-input', 'Old work', true)
+    await startWithTree($)
+    for (const surface of SURFACES) {
+      const ui = await mountList($, surface)
+      const text = textOf(await ui.drawn(), '\n')
+      expect(text).toContain('2')
+      const waiting = text.indexOf('kotowari')
+      const own = text.indexOf('project')
+      expect(waiting).toBeGreaterThan(-1)
+      expect(own).toBeGreaterThan(waiting)
+      expect(text).toContain('this session')
+      expect(text).toContain('Review seats')
+      expect(text).toContain('Leaf of Review seats')
+      expect(text).not.toContain('finished')
+      await ui.unmount()
+    }
+  })
+
+  test('pressing a block shows that session read-only with a back control to the list', async ($, on) => {
+    const world = installWorld(on)
+    seedOther(world, 'kotowari', 'awaiting-permission', 'Review seats')
+    await startWithTree($)
+    const ui = await mountList($, 'terminal')
+    const block = (await ui.findAll({ type: 'Button', text: /kotowari/ }))[0]
+    if (block?.key === undefined) throw new Error('no block for kotowari')
+    await ui.press({ key: block.key })
+    const shown = textOf(await ui.drawn(), '\n')
+    expect(shown).toContain('Purpose of Review seats.')
+    const back = (await ui.findAll({ type: 'Button', text: /Back/ }))[0]
+    expect(back).toBeDefined()
+    await ui.press({ key: back?.key ?? '' })
+    expect(textOf(await ui.drawn(), '\n')).not.toContain('Purpose of Review seats.')
+    await ui.unmount()
+  })
+
+  test('inline, each session is one row', async ($, on) => {
+    const world = installWorld(on)
+    seedOther(world, 'kotowari', 'awaiting-permission', 'Review seats')
+    seedOther(world, 'agentic', 'awaiting-input', 'Translation check')
+    await startWithTree($)
+    const ui = await mountList($, 'terminal', 'inline')
+    const rows = (await ui.findAll({ type: 'Button', text: /kotowari|agentic|project/ })).filter(row => !/sessions?$/i.test(row.text))
+    expect(rows).toHaveLength(3)
+    expect(rows[0]?.text).toContain('kotowari')
+    expect(rows[0]?.text).toContain('Leaf of Review seats')
+    await ui.unmount()
+  })
+})

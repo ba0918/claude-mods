@@ -1,4 +1,4 @@
-import type { Register, RenderChildren } from 'claude-code'
+import type { Register } from 'claude-code'
 
 import { builtinTaskTools, isPersonsPrompt, SECTION_ID, standingInstructions } from './model/guidance'
 import { settingsOf } from './model/settings'
@@ -10,8 +10,8 @@ import { noteTranscript } from './session/transcript'
 import { othersCounts, sessionView } from './session/views'
 import { barRow, storageLine } from './view/bar'
 import { cardBlock, summaryOf } from './view/card'
-import { tabs, thisSession } from './view/pane'
-import type { PaneActions } from './view/pane'
+import { paneTree } from './view/panel'
+import type { PanelActions } from './view/panel'
 import { changeView, getView, PANE_ID } from './state'
 import { dictionary } from './view/look'
 
@@ -154,53 +154,31 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'Pane', requestId: PANE_ID }, async ($, e, next) => {
     const session = await sessionView($, settings)
     if (session.kind === 'none') return next(e)
-    const ui = $.ui.resolve(e)
-    const { Box, Text } = ui
-    const words = dictionary(settings.language)
     const view = await getView($)
-    const columns = Math.max(20, e.props.bodyColumns - 2)
-    const isInline = e.props.placement === 'inline'
-    const actions: PaneActions = {
+    const actions: PanelActions = {
       showTree: treeId => void changeView($, value => ({ ...value, viewedTree: treeId, details: null })),
       openPlan: () => void changeView($, value => ({ ...value, isPlanOpen: true })),
       toggleGroup: (treeId, taskId, isOpen) =>
         void changeView($, value => ({ ...value, groups: { ...value.groups, [treeId]: { ...value.groups[treeId], [taskId]: isOpen } } })),
       openDetails: taskId => void changeView($, value => ({ ...value, details: taskId })),
       closeDetails: () => void changeView($, value => ({ ...value, details: null })),
-      showTab: tab => void changeView($, value => ({ ...value, tab, details: null })),
+      showTab: tab => void changeView($, value => ({ ...value, tab, details: null, viewedSession: null })),
+      openSession: sessionId => void changeView($, value => ({ ...value, viewedSession: sessionId, details: null })),
+      closeSession: () => void changeView($, value => ({ ...value, viewedSession: null, details: null })),
     }
-    let body: RenderChildren[]
-    if (view.tab === 'all') body = [<Text bold>{words.allSessions}</Text>]
-    else if (session.kind === 'unavailable') body = [storageLine(ui, words, columns)]
-    else {
-      const record = session.record
-      const shown = record.trees.find(tree => tree.id === view.viewedTree) ?? record.trees.find(tree => tree.id === record.selected)
-      body =
-        shown === undefined
-          ? [<Text dimColor>{words.noTree}</Text>]
-          : thisSession(
-              ui,
-              {
-                trees: record.trees,
-                shown,
-                lastPromptAt: record.lastPromptAt,
-                isPlanOpen: view.isPlanOpen,
-                groups: view.groups[shown.id] ?? {},
-                details: view.details,
-                now: session.now,
-                columns,
-                isInline,
-                words,
-                keyPrefix: '',
-              },
-              actions,
-            )
-    }
-    return (
-      <Box flexDirection="column" paddingX={1}>
-        {body}
-        {tabs(ui, view.tab, words, columns, actions)}
-      </Box>
+    return paneTree(
+      $.ui.resolve(e),
+      {
+        record: session.kind === 'ok' ? session.record : null,
+        ownFile: session.kind === 'ok' ? session.ownFile : null,
+        others: session.others,
+        now: session.now,
+        view,
+        columns: Math.max(20, e.props.bodyColumns - 2),
+        isInline: e.props.placement === 'inline',
+        words: dictionary(settings.language),
+      },
+      actions,
     )
   })
 }

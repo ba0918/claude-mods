@@ -1,0 +1,86 @@
+// The whole pane: the tab shown, and its tabs.
+import type { RenderChildren } from 'claude-code'
+
+import { sessionList } from '../model/sessions'
+import type { StoredFile } from '../model/stored'
+import type { Tree } from '../model/tasks'
+import { storageLine } from './bar'
+import { sessionListView } from './list'
+import type { Dictionary } from './look'
+import { tabs, thisSession } from './pane'
+import type { PaneActions } from './pane'
+import type { Table } from './pieces'
+import type { TimelineRecord, TimelineView } from '../../types'
+
+export type PanelActions = PaneActions & {
+  openSession: (sessionId: string) => void
+  closeSession: () => void
+}
+
+export type PanelInput = {
+  /** This session's record, or null when its storage is unavailable. */
+  record: TimelineRecord | null
+  ownFile: StoredFile | null
+  others: readonly StoredFile[]
+  now: number
+  view: TimelineView
+  columns: number
+  isInline: boolean
+  words: Dictionary
+}
+
+function layout(
+  ui: Table,
+  input: PanelInput,
+  actions: PaneActions,
+  source: { trees: readonly Tree[]; selected: string | null; lastPromptAt: number | null },
+  keyPrefix: string,
+): RenderChildren[] {
+  const { Text } = ui
+  const shown = source.trees.find(tree => tree.id === input.view.viewedTree) ?? source.trees.find(tree => tree.id === source.selected)
+  if (shown === undefined) return [<Text dimColor>{input.words.noTree}</Text>]
+  return thisSession(
+    ui,
+    {
+      trees: source.trees,
+      shown,
+      lastPromptAt: source.lastPromptAt,
+      isPlanOpen: input.view.isPlanOpen,
+      groups: input.view.groups[shown.id] ?? {},
+      details: input.view.details,
+      now: input.now,
+      columns: input.columns,
+      isInline: input.isInline,
+      words: input.words,
+      keyPrefix,
+    },
+    actions,
+  )
+}
+
+function allSessions(ui: Table, input: PanelInput, actions: PanelActions): RenderChildren[] {
+  const { Button } = ui
+  const blocks = sessionList(input.ownFile, input.others, input.now)
+  const viewed = input.view.viewedSession === null ? undefined : blocks.find(block => block.sessionId === input.view.viewedSession)
+  if (viewed === undefined) return sessionListView(ui, { blocks, now: input.now, columns: input.columns, isInline: input.isInline, words: input.words }, actions.openSession)
+  return [
+    <Button key="session-back" label={input.words.back} onPress={() => actions.closeSession()} />,
+    ...layout(ui, input, actions, viewed.file, 's:'),
+  ]
+}
+
+export function paneTree(ui: Table, input: PanelInput, actions: PanelActions) {
+  const { Box } = ui
+  const body =
+    input.view.tab === 'all'
+      ? allSessions(ui, input, actions)
+      : input.record === null
+        ? [storageLine(ui, input.words, input.columns)]
+        : layout(ui, input, actions, input.record, '')
+  return (
+    <Box flexDirection="column" paddingX={1}>
+      {body}
+      {tabs(ui, input.view.tab, input.words, input.columns, actions)}
+    </Box>
+  )
+}
