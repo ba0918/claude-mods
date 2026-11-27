@@ -75,6 +75,15 @@ describe('where the mod works', () => {
 })
 
 describe('tools through the engine', () => {
+  test('a call a subagent makes anyway is refused', async ($, on) => {
+    installWorld(on)
+    await start($)
+    for (const tool of TOOLS) {
+      const ran = await $.tool.run({ tool, tool_use_id: `sub-${tool}`, agentId: 'agent-1', action: 'start', title: 'T', description: 'D' } as never)
+      expect(ran.deny).toBeDefined()
+    }
+  })
+
   test('answering the same tasks call twice leaves one revision per changed task and the same result', async ($, on) => {
     installWorld(on)
     await start($)

@@ -185,6 +185,18 @@ describe('opening', () => {
   })
 })
 
+describe('child session', () => {
+  test('in a child session the pane draws nothing', async ($, on) => {
+    installWorld(on, { env: { CLAUDE_CODE_CHILD_SESSION: '1' } })
+    await start($)
+    for (const surface of SURFACES) {
+      const ui = await mountPane($, surface)
+      expect(textOf(await ui.drawn())).toBe('')
+      await ui.unmount()
+    }
+  })
+})
+
 describe('tabs', () => {
   test('a tab switches by press and by its digit', async ($, on) => {
     const world = installWorld(on)
