@@ -106,6 +106,7 @@ async function loadSession($: EngineInterface, sessionId: string, settings: Sett
   if (isUnavailable) await setStorageNoticePending($, true)
   if (stored !== undefined) await persist($, record)
   if (dir !== undefined) await deleteOldFiles($, dir, sessionId).catch(() => undefined)
+  await refreshOthers($).catch(() => undefined)
   if (record.trees.length > 0 && settings.openPaneAutomatically) await openPane($).catch(() => undefined)
   return binding
 }

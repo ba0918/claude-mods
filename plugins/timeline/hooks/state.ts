@@ -4,7 +4,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { TimelineActivity, TimelineBinding, TimelineReceipt, TimelineRecord } from '../types'
+import type { TimelineActivity, TimelineBinding, TimelineOtherSession, TimelineReceipt, TimelineRecord } from '../types'
 
 const bindingAtom = atom({ plugin: 'timeline', key: 'binding' } as const, null)
 const recordAtom = atom({ plugin: 'timeline', key: 'record' } as const, null)
@@ -15,6 +15,7 @@ const activityAtom = atom({ plugin: 'timeline', key: 'activity' } as const, {
   requestsSinceUpdate: 0,
 })
 const storageNoticeAtom = atom({ plugin: 'timeline', key: 'isStorageNoticePending' } as const, false)
+const othersAtom = atom({ plugin: 'timeline', key: 'others' } as const, [])
 
 /** The pane's id, for `$.ui.open` and its `ui.render` matcher. */
 export const PANE_ID = 'timeline'
@@ -59,4 +60,12 @@ export async function isStorageNoticePending($: EngineInterface): Promise<boolea
 
 export async function setStorageNoticePending($: EngineInterface, value: boolean): Promise<void> {
   await update($, storageNoticeAtom, () => value)
+}
+
+export async function getOthers($: EngineInterface): Promise<readonly TimelineOtherSession[]> {
+  return read($, othersAtom)
+}
+
+export async function setOthers($: EngineInterface, value: readonly TimelineOtherSession[]): Promise<void> {
+  await update($, othersAtom, () => value)
 }

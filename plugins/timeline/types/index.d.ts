@@ -75,6 +75,9 @@ export type TimelineActivity = {
   requestsSinceUpdate: number
 }
 
+/** Another live session's stored file, as last read. */
+export type TimelineOtherSession = TimelineRecord & { lastWriteAt: number }
+
 declare module 'claude-code' {
   interface PluginState {
     timeline: {
@@ -83,6 +86,7 @@ declare module 'claude-code' {
       receipts: readonly TimelineReceipt[]
       activity: TimelineActivity
       isStorageNoticePending: boolean
+      others: readonly TimelineOtherSession[]
     }
   }
 }
