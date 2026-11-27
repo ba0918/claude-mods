@@ -2,6 +2,7 @@ import type { Register } from 'claude-code'
 
 import { builtinTaskTools, isPersonsPrompt, SECTION_ID, standingInstructions } from './model/guidance'
 import { settingsOf } from './model/settings'
+import { noteActivity } from './session/activity'
 import { bind, endBinding, openPane } from './session/bind'
 import { countRequest, promptContext, restartCount } from './session/guide'
 import { serveTool } from './session/serve'
@@ -72,10 +73,37 @@ export const register: Register = (on, options) => {
     if (e.agentId !== undefined) return next(e)
     const binding = await bind($, settings)
     if (binding.isWorking) await restartCount($)
+    await noteActivity($, settings, 'turn-start')
+    return next(e)
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    if (e.agentId === undefined) await noteActivity($, settings, 'turn-complete')
+    return next(e)
+  })
+
+  on('classic.PermissionRequest', async ($, e, next) => {
+    await noteActivity($, settings, 'permission-request')
+    return next(e)
+  })
+
+  on('classic.PostToolUse', async ($, e, next) => {
+    await noteActivity($, settings, 'post-tool-use')
+    return next(e)
+  })
+
+  on('classic.PostToolUseFailure', async ($, e, next) => {
+    await noteActivity($, settings, 'post-tool-use-failure')
+    return next(e)
+  })
+
+  on('classic.PermissionDenied', async ($, e, next) => {
+    await noteActivity($, settings, 'permission-denied')
     return next(e)
   })
 
   on('turn.step', async function* ($, e, next) {
+    if (e.agentId === undefined) await noteActivity($, settings, 'turn-step')
     const response = yield* next(e)
     if (e.agentId === undefined) {
       const binding = await bind($, settings)
