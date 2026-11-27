@@ -1,0 +1,34 @@
+{
+  "name": "timeline",
+  "version": "0.1.0",
+  "description": "Gives each session a task tree the model maintains, shown in a bar above the prompt, a pane, a card under each update and a list of every live session.",
+  "author": { "name": "ba0918" },
+  "license": "MIT",
+  "userConfig": {
+    "language": {
+      "type": "string",
+      "title": "Language of the interface",
+      "description": "Language of the text the timeline draws: en or ja. Task text is shown as the model wrote it.",
+      "options": ["en", "ja"],
+      "default": "en"
+    },
+    "keepBuiltinTaskTools": {
+      "type": "boolean",
+      "title": "Keep built-in task tools",
+      "description": "Keep TodoWrite and the built-in Task tools in the session's tool list instead of removing them.",
+      "default": false
+    },
+    "openPaneAutomatically": {
+      "type": "boolean",
+      "title": "Open the pane automatically",
+      "description": "Open the timeline pane when the first tree is created, or when a session starts or resumes with a stored tree.",
+      "default": true
+    },
+    "requestsBeforeReminder": {
+      "type": "number",
+      "title": "Requests before a reminder",
+      "description": "Model requests within one turn without a task update before the model is reminded to save progress. A positive integer.",
+      "default": 24
+    }
+  }
+}
