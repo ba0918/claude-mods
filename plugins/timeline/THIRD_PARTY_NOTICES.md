@@ -11,6 +11,9 @@ The `timeline` mod adapts code and prose from the following work.
 - Adapted from the package's `src/` folder:
   - `src/tasks.ts`: batch patching of tasks, task history, and the measure of progress and
     derived status with its shares per status (in `hooks/model/tasks.ts`).
+  - `src/tools.ts`: the behaviour of the tree, tasks, pull and read tools and the wording of
+    their descriptions (in `hooks/model/tools.ts` and `hooks/model/specs.ts`).
+  - `src/receipts.ts`: the change summary of a task update (in `hooks/model/summary.ts`).
 
 ```
 MIT License
