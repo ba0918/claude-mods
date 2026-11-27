@@ -1,0 +1,129 @@
+// Icons, colours, labels, percentages and bar shares, for every view.
+import type { Language } from '../model/settings'
+import type { SessionState } from '../model/stored'
+import type { Parts, Status } from '../model/tasks'
+
+/** An icon and its colour as a theme key; no colour means dimmed. */
+export type Look = { icon: string; color?: string; bold?: boolean }
+
+export const taskIcons: Record<Status, Look> = {
+  done: { icon: '✓', color: 'success' },
+  active: { icon: '▶', color: 'suggestion' },
+  pending: { icon: '·' },
+  blocked: { icon: '!', color: 'warning', bold: true },
+  paused: { icon: '‖', color: 'inactive' },
+  retired: { icon: '×' },
+}
+
+export const newIcon: Look & { color: string } = { icon: '●', color: 'claude' }
+
+export const sessionIcons: Record<SessionState, Look & { color: string }> = {
+  'awaiting-permission': { icon: '?', color: 'warning', bold: true },
+  'awaiting-input': { icon: '❯', color: 'suggestion' },
+  running: { icon: '▶', color: 'suggestion' },
+  'all-done': { icon: '✓', color: 'success' },
+}
+
+export type Dictionary = {
+  status: Record<Status, string>
+  trail: string
+  plan: string
+  isNew: string
+  thisSession: string
+  allSessions: string
+  others: string
+  /** The tag on the current session in the session list. */
+  thisSessionTag: string
+  storageUnavailable: string
+  tasks: (count: number) => string
+  branches: (count: number) => string
+  more: (count: number) => string
+  back: string
+  description: string
+  note: string
+  details: string
+  history: string
+  noSessions: string
+  ago: (ms: number) => string
+  elapsed: (ms: number) => string
+}
+
+function duration(ms: number, units: { d: string; h: string; m: string }): string {
+  const minutes = Math.max(0, Math.floor(ms / 60_000))
+  if (minutes < 60) return `${minutes}${units.m}`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}${units.h} ${minutes % 60}${units.m}`
+  return `${Math.floor(hours / 24)}${units.d} ${hours % 24}${units.h}`
+}
+
+const en: Dictionary = {
+  status: { done: 'done', active: 'active', pending: 'pending', blocked: 'blocked', paused: 'paused', retired: 'retired' },
+  trail: 'Trail',
+  plan: 'Plan',
+  isNew: 'new',
+  thisSession: 'This session',
+  allSessions: 'All sessions',
+  others: 'others',
+  thisSessionTag: 'this session',
+  storageUnavailable: 'timeline: storage for this session cannot be read',
+  tasks: count => `${count} ${count === 1 ? 'task' : 'tasks'}`,
+  branches: count => `${count} ${count === 1 ? 'branch' : 'branches'}`,
+  more: count => `${count} more`,
+  back: 'Back',
+  description: 'Description',
+  note: 'Note',
+  details: 'Details',
+  history: 'History',
+  noSessions: 'No live session has a tree.',
+  ago: ms => (ms < 60_000 ? 'now' : `${duration(ms, { d: 'd', h: 'h', m: 'm' })} ago`),
+  elapsed: ms => duration(ms, { d: 'd', h: 'h', m: 'm' }),
+}
+
+const ja: Dictionary = {
+  status: { done: '完了', active: '作業中', pending: '未着手', blocked: '待ち', paused: '一時停止', retired: '取りやめ' },
+  trail: '経緯',
+  plan: '計画',
+  isNew: '新着',
+  thisSession: 'このセッション',
+  allSessions: '全セッション',
+  others: 'ほか',
+  thisSessionTag: 'このセッション',
+  storageUnavailable: 'timeline: このセッションの保存ファイルを読めません',
+  tasks: count => `${count} タスク`,
+  branches: count => `${count} つの枝`,
+  more: count => `ほか ${count} 件`,
+  back: '戻る',
+  description: '説明',
+  note: 'メモ',
+  details: '詳細',
+  history: '履歴',
+  noSessions: 'ツリーのある稼働中のセッションはありません。',
+  ago: ms => (ms < 60_000 ? '今' : `${duration(ms, { d: '日', h: '時間', m: '分' })}前`),
+  elapsed: ms => duration(ms, { d: '日', h: '時間', m: '分' }),
+}
+
+export function dictionary(language: Language): Dictionary {
+  return language === 'ja' ? ja : en
+}
+
+/** Progress as a whole percentage, rounded down; 100 only for what is done. */
+export function percent(progress: number, isDone: boolean): string {
+  const value = Math.floor(progress * 100)
+  return `${isDone ? value : Math.min(99, value)}%`
+}
+
+/** Cells of a bar `width` wide per share, summing to the width (largest remainder). */
+export function barCells(parts: Parts, width: number): Parts {
+  const keys = ['done', 'active', 'blocked', 'rest'] as const
+  const cells = { done: 0, active: 0, blocked: 0, rest: 0 }
+  const exact = keys.map(key => ({ key, value: Math.max(0, parts[key]) * width }))
+  for (const { key, value } of exact) cells[key] = Math.floor(value)
+  let left = width - keys.reduce((sum, key) => sum + cells[key], 0)
+  const byRemainder = [...exact].sort((a, b) => b.value - Math.floor(b.value) - (a.value - Math.floor(a.value)))
+  for (const { key } of byRemainder) {
+    if (left <= 0) break
+    cells[key] += 1
+    left -= 1
+  }
+  return cells
+}
