@@ -51,7 +51,7 @@ describe('card', () => {
       expect(rows[0]).toContain('→')
       expect(rows[2]).toContain('✓ Refresh API')
       expect(rows[2]).toContain('12 tests pass')
-      expect(rows[2]).toContain('done')
+      expect(rows[2]).toContain('1/1')
       expect(rows[3]).toContain('Retry on expiry')
       expect(rows[3]).toContain('2/3')
       await ui.unmount()
