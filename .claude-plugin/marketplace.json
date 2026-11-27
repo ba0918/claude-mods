@@ -1,0 +1,12 @@
+{
+  "name": "claude-mods",
+  "owner": { "name": "ba0918" },
+  "description": "Mods for Claude Code: plugins whose behaviour comes from a hooks module.",
+  "plugins": [
+    {
+      "name": "timeline",
+      "source": "./plugins/timeline",
+      "description": "A task tree the model maintains, shown in a bar, a pane, a card and a list of live sessions."
+    }
+  ]
+}
