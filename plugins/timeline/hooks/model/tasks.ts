@@ -69,14 +69,9 @@ function sameDone(a: Done, b: Done): boolean {
   return a[0] === b[0] && a[1] === b[1]
 }
 
-/** Whether the patch gives status, done, parent or weight a value other than the task's. */
-function changesTracked(before: Task, patch: Patch): boolean {
-  return (
-    (patch.status !== undefined && patch.status !== before.status) ||
-    (patch.done !== undefined && !sameDone(patch.done, before.done)) ||
-    (patch.parent !== undefined && patch.parent !== before.parent) ||
-    (patch.weight !== undefined && patch.weight !== before.weight)
-  )
+/** Whether the patched task's status, done, parent or weight differs from the task's before. */
+function changesTracked(before: Task, after: Pick<Task, 'status' | 'done' | 'parent' | 'weight'>): boolean {
+  return after.status !== before.status || !sameDone(after.done, before.done) || after.parent !== before.parent || after.weight !== before.weight
 }
 
 function patchOne(before: Task | undefined, patch: Patch): Task {
@@ -95,7 +90,9 @@ function patchOne(before: Task | undefined, patch: Patch): Task {
           : 'pending')
   const done: Done = status === 'done' ? [given[1], given[1]] : given
   const hasNote = patch.note !== undefined && patch.note.trim() !== ''
-  if (before !== undefined && !hasNote && changesTracked(before, patch))
+  const parent = patch.parent === undefined ? (before?.parent ?? null) : patch.parent
+  const weight = patch.weight ?? before?.weight ?? 1
+  if (before !== undefined && !hasNote && changesTracked(before, { status, done, parent, weight }))
     refuse(patch.id, 'a change of status, done, parent or weight needs a non-blank note.')
   if (needsReason.has(status) && before?.status !== status && !hasNote)
     refuse(patch.id, `entering ${status} needs a non-blank note giving the reason.`)
@@ -104,12 +101,12 @@ function patchOne(before: Task | undefined, patch: Patch): Task {
   if (status === 'pending' && done[0] > 0) refuse(patch.id, 'a pending task cannot have completed units.')
   return {
     id: patch.id,
-    parent: patch.parent === undefined ? (before?.parent ?? null) : patch.parent,
+    parent,
     title,
     description: patch.description ?? before?.description ?? '',
     status,
     done,
-    weight: patch.weight ?? before?.weight ?? 1,
+    weight,
     note: patch.note ?? before?.note ?? '',
     details: patch.details ?? before?.details ?? '',
     history: before?.history ?? [],

@@ -82,6 +82,11 @@ describe('refusals about notes and retired tasks', () => {
     expectRefused(baseTree(), [{ id: 'a', status: 'active', note: '   ' }], 'a')
   })
 
+  test('a status that changes through done alone still needs a note', () => {
+    const tree = applied(baseTree(), [{ id: 'a', status: 'blocked', note: 'Waiting' }])
+    expectRefused(tree, [{ id: 'a', done: [0, 1] }], 'a')
+  })
+
   test('entering paused, blocked or retired without a non-blank note', () => {
     expectRefused(baseTree(), [{ id: 'n', title: 'New', status: 'blocked' }], 'n')
     expectRefused(baseTree(), [{ id: 'n', title: 'New', status: 'paused' }], 'n')
