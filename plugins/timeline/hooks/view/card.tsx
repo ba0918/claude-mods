@@ -1,4 +1,4 @@
-// The block drawn under a `tasks` call that carries a change summary.
+// The block drawn in place of the tool row of a `tasks` call that carries a change summary.
 import type { Summary } from '../model/summary'
 import type { Parts } from '../model/tasks'
 import { parseTasksResult } from '../model/tools'
