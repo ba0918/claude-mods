@@ -6,7 +6,7 @@ import type { Revision, Task, Tree } from '../model/tasks'
 import type { SessionState } from '../model/stored'
 import type { Dictionary } from './look'
 import { activeLook, newIcon, percent, sessionIcons, taskIcons } from './look'
-import { doneText, trailOf, treeView, valueText } from './derive'
+import { changesStatusOrDone, trailOf, treeView, valueText } from './derive'
 import type { TreeView } from './derive'
 import { GAP, alignRight, cellWidth, cutToCells, roomLeft } from './cells'
 import { PERCENT_CELLS, SMALL_BAR_CELLS, heading, icon, progressBar, smallBar, tableRow } from './pieces'
@@ -344,6 +344,22 @@ function barWithPercent(ui: Table, view: TreeView, width: number, frame: number 
   )
 }
 
+/**
+ * The task's revisions, newest first, as the trail lays them out, none dimmed or marked new: the
+ * first shows the status it was created in, one that changed neither status nor `done` nothing.
+ */
+function historyRows(ui: Table, task: Task, columns: number, words: Dictionary) {
+  const changes = task.history.map((revision, index) => {
+    const previous = index > 0 ? task.history[index - 1] : undefined
+    const change =
+      previous === undefined ? words.status[revision.status] : changesStatusOrDone(previous, revision) ? changeText(revision, previous, words) : ''
+    return { revision, change }
+  })
+  // One right column for the section, as wide as the widest change.
+  const changeWidth = Math.max(0, ...changes.map(({ change }) => cellWidth(change)))
+  return changes.reverse().map(({ revision, change }) => revisionRow(ui, { columns, revision, change, changeWidth, isDim: false, isBold: false }))
+}
+
 function detailsView(ui: Table, tree: Tree, taskId: string, input: ThisSessionInput, actions: PaneActions) {
   const { Box, Button, Text } = ui
   const task = tree.tasks.find(item => item.id === taskId)
@@ -375,14 +391,7 @@ function detailsView(ui: Table, tree: Tree, taskId: string, input: ThisSessionIn
     section(input.words.note, task.note),
     section(input.words.details, task.details),
     heading(ui, input.words.history, input.columns),
-    ...[...task.history].reverse().map(revision => (
-      <Text wrap="wrap">
-        <Text dimColor>{clock(revision.at)} </Text>
-        {icon(ui, taskIcons[revision.status])} <Text>{input.words.status[revision.status]}</Text>
-        {doneText(revision) !== undefined && <Text dimColor> {doneText(revision)}</Text>}
-        {revision.note !== '' && <Text dimColor>{'  '}{revision.note}</Text>}
-      </Text>
-    )),
+    ...historyRows(ui, task, input.columns, input.words),
   ]
 }
 

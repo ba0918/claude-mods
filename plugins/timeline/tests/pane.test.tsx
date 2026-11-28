@@ -677,6 +677,57 @@ describe('this session, columns', () => {
     await ui.unmount()
   })
 
+  /** Each History row of the task details (a table row whose left starts with a time) with the text of the line under it, newest first as drawn. */
+  function historyOf(drawn: unknown): { row: ReturnType<typeof partsOf>; under: string }[] {
+    const found: { row: ReturnType<typeof partsOf>; under: string }[] = []
+    const visit = (node: unknown) => {
+      const props = typeof node === 'object' && node !== null ? (node as { props?: Record<string, unknown> }).props : undefined
+      if (props?.justifyContent === 'space-between' && /^\d\d:\d\d /.test(partsOf(node).left)) {
+        const lines: unknown[] = childrenOf(holderOf(drawn, node)).filter(child => typeof child === 'object' && child !== null)
+        const next = lines[lines.indexOf(node) + 1]
+        found.push({ row: partsOf(node), under: next === undefined || /^\d\d:\d\d /.test(textOf(next)) ? '' : textOf(next) })
+        return
+      }
+      for (const child of childrenOf(node)) visit(child)
+    }
+    visit(drawn)
+    return found
+  }
+
+  test("task details lay out the task's revisions newest first as table rows: what happened at the right, in one column, and nothing for a note-only change", async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    await world.clock.advance(60_000)
+    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'retry', note: 'Backoff next' }] })
+    for (const surface of SURFACES) {
+      const ui = await mountPane($, surface)
+      await pressByText(ui, /Retry on expiry/)
+      const history = historyOf(await ui.drawn())
+      for (const { row } of history) expectTableRow(row, ROW)
+      expect(history.map(({ row }) => row.right.trim())).toEqual(['', '1/3 → 2/3', EN.started, EN.status.pending])
+      const rights = history.map(({ row }) => row.right).filter(right => right !== '')
+      expect(new Set(rights.map(cellWidth)).size).toBe(1)
+      await pressByText(ui, escape(EN.back))
+      await ui.unmount()
+    }
+  })
+
+  test("a revision's note in task details is on the line under it, starting where the row's text after the time and icon starts", async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    const ui = await mountPane($, 'terminal')
+    await pressByText(ui, /Retry on expiry/)
+    const newest = historyOf(await ui.drawn())[0]
+    expect(newest?.row.left).not.toContain('Cap at 3 retries')
+    const under = newest?.under ?? ''
+    const lead = /^\d\d:\d\d\s+\S+\s+/.exec(newest?.row.left ?? '')?.[0] ?? ''
+    expect(under.trim()).toBe('Cap at 3 retries')
+    expect(cellWidth(under.slice(0, under.indexOf('Cap at 3 retries')))).toBe(cellWidth(lead))
+    await ui.unmount()
+  })
+
   test('plan rows end at the right edge: group bars start at one cell, leaves show done there, long titles are cut', async ($, on) => {
     const world = installWorld(on)
     await start($)
