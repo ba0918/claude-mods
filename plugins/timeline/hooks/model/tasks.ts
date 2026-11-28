@@ -184,12 +184,15 @@ export function measureAll(tasks: readonly Task[]): ReadonlyMap<string | null, M
       return empty
     }
     const status = derive(values.map(({ value }) => value.status))
-    const total = values.reduce((sum, { task }) => sum + task.weight, 0)
-    const mean = values.reduce((sum, { task, value }) => sum + task.weight * value.progress, 0) / total
+    // Each weight is taken relative to the largest sibling's, so that a sum of large weights stays finite.
+    const largest = Math.max(...values.map(({ task }) => task.weight))
+    const shares = values.map(({ task, value }) => ({ share: task.weight / largest, value }))
+    const total = shares.reduce((sum, { share }) => sum + share, 0)
+    const mean = shares.reduce((sum, { share, value }) => sum + share * value.progress, 0) / total
     const progress = status === 'done' ? 1 : Math.min(groupCap, mean)
     const raw = { active: 0, blocked: 0, rest: 0 }
-    for (const { task, value } of values) {
-      for (const key of ['active', 'blocked', 'rest'] as const) raw[key] += (task.weight / total) * value.parts[key]
+    for (const { share, value } of shares) {
+      for (const key of ['active', 'blocked', 'rest'] as const) raw[key] += (share / total) * value.parts[key]
     }
     const unfinished = raw.active + raw.blocked + raw.rest
     const left = 1 - progress

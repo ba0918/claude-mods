@@ -218,6 +218,18 @@ describe('progress and derived status', () => {
     expect(measures.get(null)?.progress).toBe(0.9999)
   })
 
+  test('children of the largest weights still give a finite weighted mean', () => {
+    const tree = applied(emptyTree(), [
+      { id: 'g', title: 'G' },
+      { id: 'c1', title: 'C1', parent: 'g', status: 'active', done: [9, 10], weight: 1e308 },
+      { id: 'c2', title: 'C2', parent: 'g', status: 'active', done: [9, 10], weight: 1e308 },
+    ])
+    const measures = measureAll(tree.tasks)
+    expect(Math.abs((measures.get('g')?.progress ?? 0) - 0.9)).toBeLessThan(1e-9)
+    expect(Object.values(measures.get(null)?.parts ?? {}).every(Number.isFinite)).toBe(true)
+    for (const task of tree.tasks) for (const revision of task.history) expect(Number.isFinite(revision.progress)).toBe(true)
+  })
+
   test('derived status: done, then active, blocked, paused, pending', () => {
     const groupOf = (...states: Patch[]) =>
       measureAll(applied(emptyTree(), [{ id: 'g', title: 'G' }, ...states.map((patch, i) => ({ ...patch, id: `c${i}`, title: `C${i}`, parent: 'g' }))]).tasks).get('g')?.status
