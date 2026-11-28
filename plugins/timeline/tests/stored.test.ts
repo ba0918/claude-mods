@@ -73,6 +73,12 @@ describe('deleting old files', () => {
     expect(chooseDeletions([candidate('old.json', old, false), candidate('young.json', young, false)], NOW)).toEqual(['old.json'])
   })
 
+  test('a file whose name is not a session id is never chosen', () => {
+    const seen = file({ transcriptSeen: true, lastWriteAt: NOW - DAY })
+    const names = ['a&b.json', 'a b.json', '../x.json', '%x%.json']
+    expect(chooseDeletions(names.map(name => candidate(name, seen, false)), NOW)).toEqual([])
+  })
+
   test('a live file and an unparseable file are never chosen', () => {
     const live = file({ transcriptSeen: true, lastWriteAt: NOW - MINUTE })
     expect(chooseDeletions([candidate('live.json', live, false), candidate('broken.json', undefined, false)], NOW)).toEqual([])

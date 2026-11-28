@@ -124,15 +124,19 @@ export type DeletionCandidate = {
   transcriptExists: boolean
 }
 
+/** A session file's name: a session id of letters, digits and hyphens, then `.json`. */
+const sessionFileName = /^[A-Za-z0-9-]+\.json$/
+
 /**
  * Picks, among other sessions' files, those to delete: a file whose transcript
  * was seen and is gone, and one never seen after 30 days without a write.
- * A live or unparseable file is never picked.
+ * A live or unparseable file is never picked, nor one whose name is not a
+ * session id the mod could have written.
  */
 export function chooseDeletions(others: readonly DeletionCandidate[], now: number): string[] {
   return others
-    .filter(({ parsed, transcriptExists }) => {
-      if (parsed === undefined || isLive(parsed, now)) return false
+    .filter(({ name, parsed, transcriptExists }) => {
+      if (!sessionFileName.test(name) || parsed === undefined || isLive(parsed, now)) return false
       if (parsed.transcriptSeen) return !transcriptExists
       return now - parsed.lastWriteAt > unseenRetentionMs
     })
