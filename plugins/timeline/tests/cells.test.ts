@@ -24,6 +24,10 @@ describe('cell width', () => {
     expect(cellWidth('𠀋')).toBe(2)
     expect(cellWidth('😀')).toBe(2)
   })
+
+  test('wide emoji outside the CJK blocks take two cells', () => {
+    expect(cellWidth('\u{1F680}\u{2705}\u{231A}\u{2B50}\u{274C}')).toBe(10)
+  })
 })
 
 describe('cutting to a width', () => {
