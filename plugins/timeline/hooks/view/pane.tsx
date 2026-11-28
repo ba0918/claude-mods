@@ -316,6 +316,9 @@ function detailsView(ui: Table, tree: Tree, taskId: string, input: ThisSessionIn
   if (task === undefined) return [back]
   const measure = measureAll(tree.tasks).get(task.id)
   const status = task.status === 'retired' ? 'retired' : (measure?.status ?? task.status)
+  // The status label always; the done figures too when the value rule shows them in place of a label.
+  const label = input.words.status[status]
+  const value = valueText({ status, done: task.done }, input.words.status)
   const section = (title: string, text: string) =>
     text === '' ? null : (
       <Box flexDirection="column" width={input.columns}>
@@ -329,7 +332,7 @@ function detailsView(ui: Table, tree: Tree, taskId: string, input: ThisSessionIn
       <Text bold wrap="truncate-end">
         {icon(ui, taskIcons[status])} {task.title}
       </Text>
-      <Text>{doneText(task) ?? input.words.status[status]}</Text>
+      <Text>{value === undefined || value === label ? label : `${label}  ${value}`}</Text>
     </Box>,
     section(input.words.description, task.description),
     section(input.words.note, task.note),

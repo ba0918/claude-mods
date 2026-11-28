@@ -545,6 +545,37 @@ describe('this session, docked', () => {
     await ui.unmount()
   })
 
+  /** The task details' first row: the task's title and, at its right, what the header shows for it. */
+  async function detailsHeader(ui: Awaited<ReturnType<typeof mountPane>>) {
+    return rowsWhere(await ui.drawn(), row => row.left.includes('Retry on expiry'))[0]?.right ?? ''
+  }
+
+  test("the details header shows a done task's status label, not its done figures", async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    await world.clock.advance(60_000)
+    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'retry', status: 'done', note: 'All retries pass' }] })
+    const ui = await mountPane($, 'terminal')
+    await pressByText(ui, /Retry on expiry/)
+    const header = await detailsHeader(ui)
+    expect(header).toContain(EN.status.done)
+    expect(header).not.toContain('3/3')
+    await ui.unmount()
+  })
+
+  test("the details header shows a task's status label, and its done figures when they are not [0, 1]", async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    const ui = await mountPane($, 'terminal')
+    await pressByText(ui, /Retry on expiry/)
+    const header = await detailsHeader(ui)
+    expect(header).toContain(EN.status.active)
+    expect(header).toContain('2/3')
+    await ui.unmount()
+  })
+
   test('after /clear the new session is drawn with the plan closed and no task details', async ($, on) => {
     const world = installWorld(on, { sessionId: 'before-clear' })
     await start($)
