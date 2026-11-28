@@ -57,10 +57,11 @@ export async function changeRecord($: EngineInterface, change: (record: Timeline
   if (isChanged && after !== null) await persist($, after)
 }
 
+/** Removes a file with `rm`; on Windows, where that was never checked, the file is left. */
 async function removeFile($: EngineInterface, path: string): Promise<void> {
   const machine = await $.session.machine()
-  const isWindows = /windows|mingw|msys|cygwin/i.test(machine.sysname)
-  await $.process.run(isWindows ? ['cmd', '/c', 'del', '/f', '/q', path] : ['rm', '-f', '--', path])
+  if (/windows|mingw|msys|cygwin/i.test(machine.sysname)) return
+  await $.process.run(['rm', '-f', '--', path])
 }
 
 /** Deletes the other sessions' files the deletion rule picks; a failure leaves the file. */
