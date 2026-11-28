@@ -181,7 +181,8 @@ function trailSection(ui: Table, input: ThisSessionInput, tree: Tree, actions: P
   ]
 }
 
-type PlanRow = { task: Task; depth: number } & ({ kind: 'group'; isOpen: boolean; children: number } | { kind: 'leaf'; value: string | undefined })
+/** `guide`: the guide lines in front of the row, one column per level below the top. */
+type PlanRow = { task: Task; guide: string } & ({ kind: 'group'; isOpen: boolean; children: number } | { kind: 'leaf'; value: string | undefined })
 
 function planRows(ui: Table, tree: Tree, input: ThisSessionInput, actions: PaneActions) {
   const { Button, Text } = ui
@@ -191,21 +192,27 @@ function planRows(ui: Table, tree: Tree, input: ThisSessionInput, actions: PaneA
   const hasHotLeafBelow = (id: string): boolean =>
     childrenOf(id).some(child => (childrenOf(child.id).length > 0 ? hasHotLeafBelow(child.id) : child.status === 'active' || child.status === 'blocked'))
   const shown: PlanRow[] = []
-  const visit = (parent: string | null, depth: number) => {
-    for (const task of childrenOf(parent)) {
-      const children = childrenOf(task.id).length
-      if (children > 0) {
+  // A child's guide is `│` with more siblings after it, `└` for the last; below it, its column goes on as `│` or blank.
+  const visit = (parent: string | null, above: string) => {
+    const children = childrenOf(parent)
+    children.forEach((task, index) => {
+      const isLast = index === children.length - 1
+      const guide = parent === null ? '' : `${above}${isLast ? '└' : '│'} `
+      const below = parent === null ? '' : `${above}${isLast ? ' ' : '│'} `
+      const count = childrenOf(task.id).length
+      if (count > 0) {
         const isOpen = input.groups[task.id] ?? hasHotLeafBelow(task.id)
-        shown.push({ kind: 'group', task, depth, isOpen, children })
-        if (isOpen) visit(task.id, depth + 1)
-      } else shown.push({ kind: 'leaf', task, depth, value: valueText(task, input.words.status) })
-    }
+        shown.push({ kind: 'group', task, guide, isOpen, children: count })
+        if (isOpen) visit(task.id, below)
+      } else shown.push({ kind: 'leaf', task, guide, value: valueText(task, input.words.status) })
+    })
   }
-  visit(null, 0)
+  visit(null, '')
   // One right column for every row: group bars start at one cell, leaves' done ends at the edge.
   const right = Math.max(0, ...shown.map(row => (row.kind === 'group' ? SMALL_BAR_CELLS : cellWidth(row.value ?? ''))))
   return shown.map((row): RenderChildren => {
-    const pad = '  '.repeat(row.depth)
+    const pad = row.guide
+    const guide = <Text dimColor>{pad}</Text>
     const { task } = row
     if (row.kind === 'group') {
       const measure = measures.get(task.id)
@@ -216,10 +223,8 @@ function planRows(ui: Table, tree: Tree, input: ThisSessionInput, actions: PaneA
         ui,
         input.columns,
         <Button key={`${input.keyPrefix}group:${task.id}`} plain onPress={() => actions.toggleGroup(tree.id, task.id, !row.isOpen)}>
-          <Text dimColor>
-            {pad}
-            {turn}
-          </Text>
+          {guide}
+          <Text dimColor>{turn}</Text>
           <Text bold={row.isOpen}>{title}</Text>
           {count !== '' && <Text dimColor>{count}</Text>}
         </Button>,
@@ -234,7 +239,7 @@ function planRows(ui: Table, tree: Tree, input: ThisSessionInput, actions: PaneA
       ui,
       input.columns,
       <Button key={`${input.keyPrefix}leaf:${task.id}`} plain onPress={() => actions.openDetails(task.id)}>
-        <Text>{pad}</Text>
+        {guide}
         {icon(ui, taskIcons[task.status])} <Text>{title}</Text>
       </Button>,
       row.value !== undefined && <Text dimColor>{alignRight(row.value, right)}</Text>,

@@ -461,6 +461,32 @@ describe('this session, columns', () => {
     }
   })
 
+  test('in the opened plan, children are drawn behind a guide line, with └ for the last', async ($, on) => {
+    installWorld(on)
+    await start($)
+    await call($, 'mcp__timeline__tree', { action: 'start', title: 'Auth overhaul', description: 'Stop logouts.' })
+    await call($, 'mcp__timeline__tasks', {
+      tasks: [
+        { id: 'g', title: 'Token refresh' },
+        { id: 'a', title: 'Refresh API', parent: 'g', status: 'active' },
+        { id: 'sub', title: 'Retry', parent: 'g' },
+        { id: 'x', title: 'Backoff', parent: 'sub', status: 'active' },
+        { id: 'top', title: 'Release' },
+      ],
+    })
+    for (const surface of SURFACES) {
+      const ui = await mountPane($, surface)
+      if ((await ui.find({ type: 'Button', text: escape(EN.branches(2)) })) !== undefined) await pressByText(ui, escape(EN.branches(2)))
+      const left = async (key: string) => (await rowAt(ui, key)).left
+      expect(await left('group:g')).toMatch(/^▾ /)
+      expect(await left('leaf:a')).toMatch(/^│ /)
+      expect(await left('group:sub')).toMatch(/^└ ▾ /)
+      expect(await left('leaf:x')).toMatch(/^ {2}└ /)
+      expect(await left('leaf:top')).not.toMatch(/^[│└ ]/)
+      await ui.unmount()
+    }
+  })
+
   test('plan leaves show the label when done, blocked or paused, and otherwise done figures or nothing', async ($, on) => {
     const world = installWorld(on)
     await start($)
