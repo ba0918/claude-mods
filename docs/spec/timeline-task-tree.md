@@ -305,7 +305,7 @@ Five fields, shown in `/config`:
 | Requests before a reminder | a positive integer | 24 |
 | Animate while working | on, off | on |
 
-The language field changes [interface text](timeline-display.md#language) only. The mod never
+The language field changes [interface text](timeline-look.md#language) only. The mod never
 tells the model which language to write task text in.
 
 ## Verification

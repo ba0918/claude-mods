@@ -4,7 +4,7 @@ How the `timeline` mod knows what each session is doing and shows all of them in
 that a person running several sessions sees at a glance which ones need them. The pane this list
 lives in is in [timeline: display](timeline-display.md); the files it reads are in
 [timeline: storage](timeline-storage.md). Terms are in the [glossary](../../CONTEXT.md). Icons
-and labels are in [Icons, colours and labels](timeline-display.md#icons-colours-and-labels).
+and labels are in [Icons, colours and labels](timeline-look.md#icons-colours-and-labels).
 "The tree" means a session's selected tree.
 
 ## Session state

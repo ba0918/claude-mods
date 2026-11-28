@@ -13,7 +13,9 @@ What the repository and each mod must do. These state present requirements.
   the tools, guidance to the model, settings.
 - [timeline: storage](spec/timeline-storage.md): the per-session files, resume and clear,
   deletion.
-- [timeline: display](spec/timeline-display.md): icons and labels, the bar, the pane, the card.
+- [timeline: look](spec/timeline-look.md): icons, colours and labels, language, table rows,
+  new changes, motion: the rules every view shares.
+- [timeline: display](spec/timeline-display.md): the bar, the pane, the card.
 - [timeline: sessions](spec/timeline-sessions.md): session state, live sessions, the session
   list.
 
