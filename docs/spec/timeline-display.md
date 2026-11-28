@@ -1,6 +1,6 @@
 # timeline: display
 
-What a person sees of the `timeline` mod: a bar above the prompt, a pane, a card under each task
+What a person sees of the `timeline` mod: a bar above the prompt, a pane, a card for each task
 update, and a list of the live sessions. Its purpose is that someone returning to a session
 after a while can tell at a glance what it is doing, why, and what happened meanwhile, and can
 see the same for their other sessions, in the [session list](timeline-sessions.md). The data comes from
