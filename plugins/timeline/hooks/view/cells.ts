@@ -118,10 +118,27 @@ export function cutToCells(text: string, width: number): string {
   return `${kept}…`
 }
 
+/** A run of narrow characters stays one piece; every wide character is a piece of its own. */
+function wideApart(word: string): string[] {
+  const pieces: string[] = []
+  let run = ''
+  for (const char of word) {
+    if (cellWidth(char) < 2) {
+      run += char
+      continue
+    }
+    if (run !== '') pieces.push(run)
+    run = ''
+    pieces.push(char)
+  }
+  if (run !== '') pieces.push(run)
+  return pieces
+}
+
 /**
  * The whole text as lines of at most `width` cells, the first of at most
- * `firstWidth`: broken at spaces, a word wider than its line broken between
- * characters, and a new line at every line break. Nothing of the text is
+ * `firstWidth`: broken at spaces and between wide characters, a word wider than
+ * its line broken between characters, and a new line at every line break. Nothing of the text is
  * dropped but the spaces at a wrap point and at the end of a line.
  */
 export function wrapToCells(text: string, width: number, firstWidth = width): string[] {
@@ -136,7 +153,8 @@ export function wrapToCells(text: string, width: number, firstWidth = width): st
       line = ''
       isWrapped = wraps
     }
-    for (const word of paragraph.split(/(?<= )/)) {
+    // A wide character is a word of its own: text without spaces between words breaks between its characters.
+    for (const word of paragraph.split(/(?<= )/).flatMap(wideApart)) {
       if (line.trim() !== '' && cellWidth(line + word.trimEnd()) > room()) flush(true)
       for (const char of word) {
         if (line !== '' && char !== ' ' && cellWidth(line + char) > room()) flush(true)

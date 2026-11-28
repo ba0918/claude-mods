@@ -88,6 +88,12 @@ describe('wrapping to a width', () => {
     expect(lines.join('')).toBe('トークンの有効期限が切れた')
   })
 
+  test('text of wide characters is broken between them, so a space in it does not leave a short line', () => {
+    const lines = wrapToCells('「リフレッシュ API を作る」が完了した。有効期限は15分に決まった。', 30)
+    expect(lines).toEqual(['「リフレッシュ API を作る」が', '完了した。有効期限は15分に決ま', 'った。'])
+    for (const line of lines) expect(cellWidth(line)).toBeLessThanOrEqual(30)
+  })
+
   test('a line break in the text starts a new line, and empty text is no line', () => {
     expect(wrapToCells('first\nsecond', 20)).toEqual(['first', 'second'])
     expect(wrapToCells('', 20)).toEqual([])
