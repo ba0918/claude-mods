@@ -26,6 +26,7 @@ export const sessionIcons: Record<SessionState, Look & { color: string }> = {
 
 export type Dictionary = {
   status: Record<Status, string>
+  now: string
   trail: string
   plan: string
   isNew: string
@@ -63,6 +64,7 @@ function duration(ms: number, units: { d: string; h: string; m: string }): strin
 
 const en: Dictionary = {
   status: { done: 'done', active: 'active', pending: 'pending', blocked: 'blocked', paused: 'paused', retired: 'retired' },
+  now: 'Now',
   trail: 'Trail',
   plan: 'Plan',
   isNew: 'new',
@@ -89,6 +91,7 @@ const en: Dictionary = {
 
 const ja: Dictionary = {
   status: { done: '完了', active: '作業中', pending: '未着手', blocked: '待ち', paused: '一時停止', retired: '取りやめ' },
+  now: 'いま',
   trail: '経緯',
   plan: '計画',
   isNew: '新着',

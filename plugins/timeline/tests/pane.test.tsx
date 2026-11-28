@@ -67,10 +67,12 @@ describe('this session, docked', () => {
       const description = text.indexOf('Stop users being logged out')
       expect(description).toBeGreaterThan(-1)
       expect(description).toBeLessThan(text.indexOf('━'))
-      const active = text.indexOf('\nactive')
-      expect(active).toBeGreaterThan(-1)
-      expect(text.indexOf('Cap at 3 retries', active)).toBeGreaterThan(active)
+      const now = text.indexOf(EN.now)
+      expect(now).toBeGreaterThan(-1)
       const trail = text.indexOf('Trail')
+      const note = text.indexOf('Cap at 3 retries', now)
+      expect(note).toBeGreaterThan(text.indexOf('Retry on expiry', now))
+      expect(note).toBeLessThan(trail)
       const newest = text.indexOf('Cap at 3 retries', trail)
       const middle = text.indexOf('First retry works', trail)
       expect(newest).toBeGreaterThan(trail)
@@ -79,15 +81,51 @@ describe('this session, docked', () => {
     }
   })
 
-  test('with the language ja the section headings read 作業中, 待ち, 経緯, 計画', { options: { language: 'ja' } }, async ($, on) => {
+  for (const [language, headings] of [
+    ['ja', ['いま', '経緯', '計画']],
+    ['en', ['Now', 'Trail', 'Plan']],
+  ] as const) {
+    test(`with the language ${language} the section headings read ${headings.join(', ')}`, { options: { language } }, async ($, on) => {
+      const world = installWorld(on)
+      await start($)
+      await sampleTree($, world)
+      await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'old', status: 'blocked', note: 'Waiting for infra' }] })
+      const ui = await mountPane($, 'terminal')
+      const text = textOf(await ui.drawn(), '\n')
+      const at = headings.map(heading => text.indexOf(heading))
+      for (const index of at) expect(index).toBeGreaterThan(-1)
+      expect([...at].sort((a, b) => a - b)).toEqual(at)
+      await ui.unmount()
+    })
+  }
+
+  test('the Now section lists the active leaves, then the blocked ones, each with its value at the right and its note under the title, and no parent', async ($, on) => {
     const world = installWorld(on)
     await start($)
     await sampleTree($, world)
-    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'old', status: 'blocked', note: 'Waiting for infra' }] })
-    const ui = await mountPane($, 'terminal')
-    const text = textOf(await ui.drawn(), '\n')
-    for (const heading of ['作業中', '待ち', '経緯', '計画']) expect(text).toContain(heading)
-    await ui.unmount()
+    await call($, 'mcp__timeline__tasks', {
+      tasks: [
+        { id: 'old', status: 'blocked', note: 'Waiting for infra' },
+        { id: 'a2', title: 'Second active', status: 'active' },
+        { id: 'a3', title: 'Third active', status: 'active' },
+        { id: 'a4', title: 'Fourth active', status: 'active' },
+      ],
+    })
+    for (const surface of SURFACES) {
+      const ui = await mountPane($, surface)
+      expect(await keysOf(ui, /^now:/)).toEqual(['now:retry', 'now:a2', 'now:a3', 'now:a4', 'now:old'])
+      const retry = await rowAt(ui, 'now:retry')
+      expectTableRow(retry, ROW)
+      expect(retry.right.trim()).toBe('2/3')
+      expect((await rowAt(ui, 'now:old')).right.trim()).toBe(EN.status.blocked)
+      const text = textOf(await ui.drawn(), '\n')
+      const section = text.slice(text.indexOf(EN.now), text.indexOf(EN.trail))
+      expect(section).not.toContain('Token refresh')
+      expect(section).toContain('Waiting for infra')
+      const note = (await ui.findAll({ type: 'Text', text: /Cap at 3 retries/ }))[0]?.text ?? ''
+      expect(note.length - note.trimStart().length).toBe(cellWidth(retry.left.slice(0, retry.left.indexOf('Retry on expiry'))))
+      await ui.unmount()
+    }
   })
 
   test('pressing a closed group shows its children; pressing it again hides them', async ($, on) => {
@@ -281,14 +319,14 @@ describe('this session, columns', () => {
     await ui.unmount()
   })
 
-  test('an active block with a long title cuts the title and keeps done at the right edge', async ($, on) => {
+  test('a Now row with a long title cuts the title and keeps done at the right edge', async ($, on) => {
     const world = installWorld(on)
     await start($)
     await longTree($, world)
     for (const surface of SURFACES) {
       const ui = await mountPane($, surface)
-      const retry = await rowAt(ui, 'block:retry')
-      const long = await rowAt(ui, 'block:long')
+      const retry = await rowAt(ui, 'now:retry')
+      const long = await rowAt(ui, 'now:long')
       expectTableRow(retry, ROW)
       expectTableRow(long, ROW)
       expect(retry.right.trim()).toBe('2/3')
@@ -315,7 +353,7 @@ describe('this session, narrow', () => {
     }
   })
 
-  test('inline, pressing an active block shows its details, and the back control returns', async ($, on) => {
+  test('inline, pressing a leaf in the Now section shows its details, and the back control returns', async ($, on) => {
     const world = installWorld(on)
     await start($)
     await sampleTree($, world)

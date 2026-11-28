@@ -37,8 +37,6 @@ export type ThisSessionInput = {
   keyPrefix: string
 }
 
-/** How many active or blocked blocks are drawn before the rest is counted. */
-const BLOCKS_SHOWN = 3
 const TRAIL_SHOWN = 100
 
 function clock(at: number): string {
@@ -56,54 +54,44 @@ function heading(ui: Table, text: string, width: number, right?: string) {
   )
 }
 
-type FocusBlock = { tone: 'suggestion' | 'warning'; width: number; keyPrefix: string; actions: PaneActions }
-
-function focusBlock(ui: Table, task: Task, parent: Task | undefined, { tone, width, keyPrefix, actions }: FocusBlock) {
+/** The Now section: each active leaf, then each blocked one, as a title row and the note under it. */
+function nowSection(ui: Table, view: TreeView, input: ThisSessionInput, actions: PaneActions) {
   const { Box, Button, Text } = ui
-  const rule = <Text color={tone}>▌ </Text>
-  const ruled = cellWidth('▌ ')
-  const done = doneText(task)
-  const room = roomLeft(width, ruled, done === undefined ? 0 : cellWidth(done))
-  const line = (text: string) => cutToCells(text, width - ruled)
-  return (
-    <Box flexDirection="column" width={width}>
-      {tableRow(
-        ui,
-        width,
-        <Button key={`${keyPrefix}block:${task.id}`} plain onPress={() => actions.openDetails(task.id)}>
-          {rule}
-          <Text bold>{cutToCells(task.title, room)}</Text>
-        </Button>,
-        done !== undefined && (
-          <Text color={tone} bold>
-            {done}
-          </Text>
-        ),
-      )}
-      {parent !== undefined && (
-        <Text wrap="truncate-end">
-          {rule}
-          <Text dimColor>{line(parent.title)}</Text>
-        </Text>
-      )}
-      {task.note !== '' && (
-        <Text wrap="truncate-end">
-          {rule}
-          {tone === 'warning' ? <Text color="warning">{line(task.note)}</Text> : <Text dimColor>{line(task.note)}</Text>}
-        </Text>
-      )}
-    </Box>
-  )
-}
-
-function focusSection(ui: Table, title: string, tasks: readonly Task[], tree: Tree, block: FocusBlock, words: Dictionary) {
-  const { Text } = ui
+  const tasks = [...view.active, ...view.blocked]
   if (tasks.length === 0) return null
-  const byId = new Map(tree.tasks.map(task => [task.id, task]))
+  const values = tasks.map(task => valueText(task, input.words.status) ?? '')
+  // One right column for the section, as wide as its widest value.
+  const right = Math.max(0, ...values.map(cellWidth))
   return [
-    heading(ui, title, block.width),
-    ...tasks.slice(0, BLOCKS_SHOWN).map(task => focusBlock(ui, task, task.parent === null ? undefined : byId.get(task.parent), block)),
-    tasks.length > BLOCKS_SHOWN ? <Text dimColor>{words.more(tasks.length - BLOCKS_SHOWN)}</Text> : null,
+    heading(ui, input.words.now, input.columns),
+    ...tasks.map((task, index) => {
+      const look = taskIcons[task.status]
+      const isBlocked = task.status === 'blocked'
+      const indent = cellWidth(`${look.icon} `)
+      const value = values[index] ?? ''
+      return (
+        <Box flexDirection="column" width={input.columns}>
+          {tableRow(
+            ui,
+            input.columns,
+            <Button key={`${input.keyPrefix}now:${task.id}`} plain onPress={() => actions.openDetails(task.id)}>
+              {icon(ui, look)} <Text bold color={isBlocked ? 'warning' : undefined}>{cutToCells(task.title, roomLeft(input.columns, indent, right))}</Text>
+            </Button>,
+            value !== '' && (
+              <Text color={look.color} bold>
+                {alignRight(value, right)}
+              </Text>
+            ),
+          )}
+          {task.note !== '' && (
+            <Text wrap="truncate-end" color={isBlocked ? 'warning' : undefined} dimColor={!isBlocked}>
+              {' '.repeat(indent)}
+              {cutToCells(task.note, input.columns - indent)}
+            </Text>
+          )}
+        </Box>
+      )
+    }),
   ]
 }
 
@@ -325,7 +313,6 @@ export function thisSession(ui: Table, input: ThisSessionInput, actions: PaneAct
   if (tree === undefined) return []
   if (input.details !== null) return detailsView(ui, tree, input.details, input, actions)
   const view = treeView(tree, input.lastPromptAt)
-  const block = { width: input.columns, keyPrefix: input.keyPrefix, actions }
   const top = [
     ...header(ui, view, input, actions),
     ...(input.isInline || tree.description === ''
@@ -337,8 +324,7 @@ export function thisSession(ui: Table, input: ThisSessionInput, actions: PaneAct
         ]),
     progressBar(ui, view.parts, input.columns),
     countsRow(ui, view, input.words),
-    focusSection(ui, input.words.status.active, view.active, tree, { tone: 'suggestion', ...block }, input.words),
-    focusSection(ui, input.words.status.blocked, view.blocked, tree, { tone: 'warning', ...block }, input.words),
+    nowSection(ui, view, input, actions),
   ]
   if (input.isInline) return top
   return [...top, trailSection(ui, input, tree, actions), planSection(ui, view, input, actions)]
