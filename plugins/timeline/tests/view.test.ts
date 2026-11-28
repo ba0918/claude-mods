@@ -30,10 +30,10 @@ describe('labels and icons', () => {
   test('the label table is encoded exactly in both languages', () => {
     const rows = (language: 'en' | 'ja') => {
       const d = dictionary(language)
-      return [d.status.done, d.status.active, d.status.pending, d.status.blocked, d.status.paused, d.status.retired, d.now, d.trail, d.plan, d.isNew, d.thisSession, d.allSessions, d.others]
+      return [d.status.done, d.status.active, d.status.pending, d.status.blocked, d.status.paused, d.status.retired, d.now, d.trail, d.plan, d.isNew, d.thisSession, d.allSessions, d.others, d.started, d.tasksAdded(11)]
     }
-    expect(rows('en')).toEqual(['done', 'active', 'pending', 'blocked', 'paused', 'retired', 'Now', 'Trail', 'Plan', 'new', 'This session', 'All sessions', 'others'])
-    expect(rows('ja')).toEqual(['完了', '作業中', '未着手', '待ち', '一時停止', '取りやめ', 'いま', '経緯', '計画', '新着', 'このセッション', '全セッション', 'ほか'])
+    expect(rows('en')).toEqual(['done', 'active', 'pending', 'blocked', 'paused', 'retired', 'Now', 'Trail', 'Plan', 'new', 'This session', 'All sessions', 'others', 'started', '11 tasks added'])
+    expect(rows('ja')).toEqual(['完了', '作業中', '未着手', '待ち', '一時停止', '取りやめ', 'いま', '経緯', '計画', '新着', 'このセッション', '全セッション', 'ほか', '開始', '11 件のタスクを追加'])
   })
 
   test('the icon table is encoded exactly, and no two task icons nor two session icons are equal', () => {

@@ -3,7 +3,7 @@ import type { Engine } from 'claude-code/testing'
 import { parseReadResult } from '../hooks/model/tools'
 import { dictionary } from '../hooks/view/look'
 import { cellWidth } from '../hooks/view/cells'
-import { expectTableRow, parentOf, partsOf, textOf } from './drawing'
+import { childrenOf, expectTableRow, holderOf, parentOf, partsOf, runsOf, textOf } from './drawing'
 import { PROJECT_DIR, installWorld } from './world'
 import type { World } from './world'
 import { PANE_ID } from '../hooks/model/places'
@@ -55,6 +55,84 @@ async function pressByText(ui: Awaited<ReturnType<typeof mountPane>>, text: RegE
   if (button?.key === undefined) throw new Error(`no button showing ${text}`)
   await ui.press({ key: button.key })
 }
+
+describe('this session, the trail', () => {
+  /** Five tasks planned in one batch, then three revisions that changed a status: a started, a done, b started. */
+  async function plannedTree($: Engine, world: World) {
+    await call($, 'mcp__timeline__tree', { action: 'start', title: 'Auth overhaul', description: 'Stop users being logged out.' })
+    await call($, 'mcp__timeline__tasks', { tasks: ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, title: `Task ${id.toUpperCase()}` })) })
+    await world.clock.advance(60_000)
+    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'a', status: 'active', note: 'Begun A' }] })
+    await world.clock.advance(60_000)
+    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'a', status: 'done', note: 'Finished A' }] })
+    await world.clock.advance(60_000)
+    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'b', status: 'active', note: 'Begun B' }] })
+  }
+
+  test('three status changes are three entries newest first, then one entry for the five tasks added, and none per created task', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await plannedTree($, world)
+    for (const surface of SURFACES) {
+      const ui = await mountPane($, surface)
+      const text = textOf(await ui.drawn(), '\n')
+      expect(text.indexOf(EN.now)).toBeLessThan(text.indexOf('Begun B'))
+      const trail = text.slice(text.indexOf(EN.trail))
+      expect(await keysOf(ui, /^trail:/)).toEqual(['trail:b:1', 'trail:a:2', 'trail:a:1'])
+      const order = ['Begun B', 'Finished A', 'Begun A', EN.tasksAdded(5)].map(part => trail.indexOf(part))
+      for (const index of order) expect(index).toBeGreaterThan(-1)
+      expect([...order].sort((x, y) => x - y)).toEqual(order)
+      expect(trail).not.toContain('Task C')
+      await ui.unmount()
+    }
+  })
+
+  test('the right value says started for a task that became active, and the label for another status', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await plannedTree($, world)
+    const ui = await mountPane($, 'terminal')
+    expect((await rowAt(ui, 'trail:b:1')).right.trim()).toBe(EN.started)
+    expect((await rowAt(ui, 'trail:a:2')).right.trim()).toBe(EN.status.done)
+    expect((await rowAt(ui, 'trail:a:1')).right.trim()).toBe(EN.started)
+    await ui.unmount()
+  })
+
+  test("an entry that is not its task's latest is drawn dimmed, icon and right value included", async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await plannedTree($, world)
+    for (const surface of SURFACES) {
+      const ui = await mountPane($, surface)
+      const drawn = await ui.drawn()
+      // The new-change rule keeps its colour: it says the entry is new, whatever the task did next.
+      const runs = (key: string) => runsOf(parentOf(drawn, key)).filter(run => run.text.trim() !== '' && run.text !== '▌')
+      expect(runs('trail:a:1').length).toBeGreaterThan(2)
+      for (const run of runs('trail:a:1')) expect(run.props.dimColor).toBe(true)
+      for (const key of ['trail:a:2', 'trail:b:1']) expect(runs(key).some(run => run.props.dimColor !== true)).toBe(true)
+      await ui.unmount()
+    }
+  })
+
+  test('new entries carry the rule at their left, on the entry and its note, and the heading shows new and their number', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await plannedTree($, world)
+    await $.prompt.submit({ text: 'go on', wait: false, origin: { kind: 'composer' } } as never)
+    await world.clock.advance(60_000)
+    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'b', done: [1, 2], note: 'Half of B' }] })
+    for (const surface of SURFACES) {
+      const ui = await mountPane($, surface)
+      expect((await rowAt(ui, 'trail:b:2')).left.startsWith('▌')).toBe(true)
+      expect((await rowAt(ui, 'trail:b:1')).left.startsWith('▌')).toBe(false)
+      expect((await noteOf(ui, 'trail:b:2')).startsWith('▌')).toBe(true)
+      expect((await noteOf(ui, 'trail:b:1')).startsWith('▌')).toBe(false)
+      const text = textOf(await ui.drawn(), '\n')
+      expect(text).toContain(`${EN.isNew} 1`)
+      await ui.unmount()
+    }
+  })
+})
 
 describe('this session, docked', () => {
   test('the description is above the bar, the note inside the active block, and the trail newest first', async ($, on) => {
@@ -217,6 +295,12 @@ async function rowAt(ui: Awaited<ReturnType<typeof mountPane>>, key: string) {
   return partsOf(parentOf(await ui.drawn(), key))
 }
 
+/** The text of the row under the trail entry keyed `key`: its note. */
+async function noteOf(ui: Awaited<ReturnType<typeof mountPane>>, key: string): Promise<string> {
+  const drawn = await ui.drawn()
+  return textOf(childrenOf(holderOf(drawn, parentOf(drawn, key)))[1])
+}
+
 async function keysOf(ui: Awaited<ReturnType<typeof mountPane>>, pattern: RegExp): Promise<string[]> {
   return (await ui.findAll({ type: 'Button' })).map(button => button.key ?? '').filter(key => pattern.test(key))
 }
@@ -240,28 +324,27 @@ describe('this session, columns', () => {
     for (const surface of SURFACES) {
       const ui = await mountPane($, surface)
       const rows = await Promise.all((await keysOf(ui, /^trail:/)).map(key => rowAt(ui, key)))
-      expect(rows.length).toBeGreaterThan(3)
+      expect(rows.length).toBeGreaterThan(2)
       for (const row of rows) expectTableRow(row, ROW)
       expect(new Set(rows.map(row => cellWidth(row.right))).size).toBe(1)
       expect(rows.map(row => row.right.trim())).toContain('1/3 → 2/3')
       const long = rows.find(row => row.left.includes('トークン'))
       expect(long?.left.endsWith('…')).toBe(true)
-      expect(long?.right.trim()).toBe(EN.status.active)
+      expect(long?.right.trim()).toBe(EN.started)
       await ui.unmount()
     }
   })
 
-  test('a trail entry whose status and done did not change shows nothing at the right', async ($, on) => {
+  test('a revision that changed neither status nor done is not a trail entry', async ($, on) => {
     const world = installWorld(on)
     await start($)
     await sampleTree($, world)
     await world.clock.advance(60_000)
     await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'retry', note: 'Backoff next' }] })
     const ui = await mountPane($, 'terminal')
-    const rows = await Promise.all((await keysOf(ui, /^trail:/)).map(key => rowAt(ui, key)))
-    for (const row of rows) expectTableRow(row, ROW)
-    expect(rows[0]?.right).toBe('')
-    expect(new Set(rows.slice(1).map(row => cellWidth(row.right))).size).toBe(1)
+    expect(await keysOf(ui, /^trail:/)).toHaveLength(2)
+    const text = textOf(await ui.drawn(), '\n')
+    expect(text.slice(text.indexOf(EN.trail))).not.toContain('Backoff next')
     await ui.unmount()
   })
 
@@ -270,10 +353,10 @@ describe('this session, columns', () => {
     await start($)
     await sampleTree($, world)
     const ui = await mountPane($, 'terminal')
-    const rows = await Promise.all((await keysOf(ui, /^trail:/)).map(key => rowAt(ui, key)))
-    const newest = rows.find(row => row.left.includes('Retry on expiry'))?.left ?? ''
-    const note = (await ui.findAll({ type: 'Text', text: /Cap at 3 retries/ })).at(-1)?.text ?? ''
-    expect(note.length - note.trimStart().length).toBe(cellWidth(newest.slice(0, newest.indexOf('Retry on expiry'))))
+    const key = (await keysOf(ui, /^trail:retry:/))[0] ?? ''
+    const newest = (await rowAt(ui, key)).left
+    const note = await noteOf(ui, key)
+    expect(cellWidth(note.slice(0, note.indexOf('Cap at 3 retries')))).toBe(cellWidth(newest.slice(0, newest.indexOf('Retry on expiry'))))
     await ui.unmount()
   })
 

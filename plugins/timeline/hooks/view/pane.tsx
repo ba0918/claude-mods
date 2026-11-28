@@ -96,10 +96,9 @@ function nowSection(ui: Table, view: TreeView, input: ThisSessionInput, actions:
 }
 
 function changeText(revision: Revision, previous: Revision | undefined, words: Dictionary): string {
-  if (previous === undefined || previous.status !== revision.status) return words.status[revision.status]
-  if (previous.done[0] !== revision.done[0] || previous.done[1] !== revision.done[1])
-    return `${previous.done[0]}/${previous.done[1]} → ${revision.done[0]}/${revision.done[1]}`
-  return ''
+  if (previous === undefined || previous.status !== revision.status)
+    return revision.status === 'active' ? words.started : words.status[revision.status]
+  return `${previous.done[0]}/${previous.done[1]} → ${revision.done[0]}/${revision.done[1]}`
 }
 
 function trailSection(ui: Table, input: ThisSessionInput, tree: Tree, actions: PaneActions) {
@@ -107,35 +106,54 @@ function trailSection(ui: Table, input: ThisSessionInput, tree: Tree, actions: P
   const entries = trailOf(tree, input.lastPromptAt)
   if (entries.length === 0) return null
   const fresh = entries.filter(entry => entry.isNew).length
-  const shown = entries.slice(0, TRAIL_SHOWN).map(entry => {
-    const index = entry.task.history.indexOf(entry.revision)
-    return { ...entry, index, change: changeText(entry.revision, index > 0 ? entry.task.history[index - 1] : undefined, input.words) }
-  })
+  const shown = entries.slice(0, TRAIL_SHOWN)
+  const changeOf = (entry: (typeof shown)[number]) => (entry.kind === 'change' ? changeText(entry.revision, entry.previous, input.words) : '')
   // One right column for every entry, as wide as the widest change, so every change ends at one cell.
-  const changeWidth = Math.max(0, ...shown.map(entry => cellWidth(entry.change)))
+  const changeWidth = Math.max(0, ...shown.map(entry => cellWidth(changeOf(entry))))
+  const markOf = (isNew: boolean) => (isNew ? <Text color={newIcon.color}>▌</Text> : <Text> </Text>)
   return [
     heading(ui, input.words.trail, input.columns, fresh > 0 ? `${input.words.isNew} ${fresh}` : undefined),
-    ...shown.map(({ task, revision, isNew, index, change }) => {
-      const mark = isNew ? `${newIcon.icon} ` : '  '
-      const time = `${clock(revision.at)} `
-      const status = `${taskIcons[revision.status].icon} `
-      const indent = cellWidth(mark + time + status)
+    ...shown.map(entry => {
+      const at = entry.kind === 'change' ? entry.revision.at : entry.at
+      const time = `${clock(at)} `
+      if (entry.kind === 'added')
+        return (
+          <Text wrap="truncate-end">
+            {markOf(entry.isNew)}
+            <Text dimColor>{cutToCells(`${time} + ${input.words.tasksAdded(entry.count)}`, input.columns - 1)}</Text>
+          </Text>
+        )
+      const { task, revision, isNew, isLatest, index } = entry
+      const change = changeOf(entry)
+      const look = taskIcons[revision.status]
+      const indent = cellWidth(`▌${time}${look.icon} `)
+      const isDim = !isLatest
       return (
         <Box flexDirection="column" width={input.columns}>
           {tableRow(
             ui,
             input.columns,
             <Button key={`${input.keyPrefix}trail:${task.id}:${index}`} plain onPress={() => actions.openDetails(task.id)}>
-              {isNew ? <Text color={newIcon.color}>{mark}</Text> : <Text>{mark}</Text>}
+              {markOf(isNew)}
               <Text dimColor>{time}</Text>
-              {icon(ui, taskIcons[revision.status])} <Text bold={isNew}>{cutToCells(revision.title, roomLeft(input.columns, indent, changeWidth))}</Text>
+              {isDim ? <Text dimColor>{look.icon}</Text> : icon(ui, look)}{' '}
+              <Text bold={isNew && !isDim} dimColor={isDim}>
+                {cutToCells(revision.title, roomLeft(input.columns, indent, changeWidth))}
+              </Text>
             </Button>,
-            change !== '' && <Text dimColor>{alignRight(change, changeWidth)}</Text>,
+            change !== '' && (
+              <Text color={isDim ? undefined : look.color} dimColor={isDim || look.color === undefined}>
+                {alignRight(change, changeWidth)}
+              </Text>
+            ),
           )}
           {revision.note !== '' && (
-            <Text dimColor wrap="truncate-end">
-              {' '.repeat(indent)}
-              {cutToCells(revision.note, input.columns - indent)}
+            <Text wrap="truncate-end">
+              {markOf(isNew)}
+              <Text dimColor>
+                {' '.repeat(indent - 1)}
+                {cutToCells(revision.note, input.columns - indent)}
+              </Text>
             </Text>
           )}
         </Box>

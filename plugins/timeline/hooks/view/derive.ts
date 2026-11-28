@@ -3,22 +3,60 @@ import { leavesOf } from '../model/sessions'
 import { measureAll } from '../model/tasks'
 import type { Parts, Revision, Status, Task, Tree } from '../model/tasks'
 
-export type TrailEntry = { task: Task; revision: Revision; isNew: boolean }
+/**
+ * One trail entry: a leaf's revision that changed its status or its `done`, or
+ * the tasks one batch created, counted together.
+ */
+export type TrailEntry =
+  | {
+      kind: 'change'
+      task: Task
+      revision: Revision
+      /** Its place in the task's history. */
+      index: number
+      previous: Revision | undefined
+      isNew: boolean
+      /** Whether it is the newest entry of its task. */
+      isLatest: boolean
+    }
+  | { kind: 'added'; at: number; count: number; isNew: boolean }
 
 /** Whether a revision is new: made after the person's last prompt in that session. */
-export function isNewRevision(revision: Revision, lastPromptAt: number | null): boolean {
+export function isNewRevision(revision: Pick<Revision, 'at'>, lastPromptAt: number | null): boolean {
   return lastPromptAt === null || revision.at > lastPromptAt
 }
 
-/** The trail: every revision a patch or a branch retirement made, newest first. */
+const sameDone = (a: Revision['done'], b: Revision['done']) => a[0] === b[0] && a[1] === b[1]
+
+/**
+ * The trail, newest first. A revision that created a task is counted in its
+ * batch's entry, told by the batch's time, and is an entry of its own only when
+ * the task was created in a status other than pending. A group's revisions are
+ * not entries.
+ */
 export function trailOf(tree: Tree, lastPromptAt: number | null): TrailEntry[] {
-  const entries: TrailEntry[] = []
+  const parents = new Set(tree.tasks.map(task => task.parent))
+  const changes: (TrailEntry & { kind: 'change' })[] = []
+  const added = new Map<number, number>()
   for (const task of tree.tasks) {
-    for (const revision of task.history) {
-      if (!revision.isDerived) entries.push({ task, revision, isNew: isNewRevision(revision, lastPromptAt) })
-    }
+    const own: (TrailEntry & { kind: 'change' })[] = []
+    task.history.forEach((revision, index) => {
+      if (revision.isDerived) return
+      const previous = index > 0 ? task.history[index - 1] : undefined
+      if (previous === undefined) added.set(revision.at, (added.get(revision.at) ?? 0) + 1)
+      if (parents.has(task.id)) return
+      const isChange =
+        previous === undefined ? revision.status !== 'pending' : previous.status !== revision.status || !sameDone(previous.done, revision.done)
+      if (isChange) own.push({ kind: 'change', task, revision, index, previous, isNew: isNewRevision(revision, lastPromptAt), isLatest: false })
+    })
+    const last = own.at(-1)
+    if (last !== undefined) own[own.length - 1] = { ...last, isLatest: true }
+    changes.push(...own)
   }
-  return entries.sort((a, b) => b.revision.at - a.revision.at)
+  const batches = [...added].map(([at, count]): TrailEntry => ({ kind: 'added', at, count, isNew: isNewRevision({ at }, lastPromptAt) }))
+  const timeOf = (entry: TrailEntry) => (entry.kind === 'change' ? entry.revision.at : entry.at)
+  // A sort that keeps order among equals, so a batch's own changes come before its count.
+  return [...changes, ...batches].sort((a, b) => timeOf(b) - timeOf(a))
 }
 
 export type TreeView = {

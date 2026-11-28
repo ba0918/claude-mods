@@ -30,6 +30,10 @@ export type Dictionary = {
   trail: string
   plan: string
   isNew: string
+  /** A trail entry's right value for a task that became active. */
+  started: string
+  /** A trail entry for the tasks one batch created. */
+  tasksAdded: (count: number) => string
   thisSession: string
   allSessions: string
   others: string
@@ -68,6 +72,8 @@ const en: Dictionary = {
   trail: 'Trail',
   plan: 'Plan',
   isNew: 'new',
+  started: 'started',
+  tasksAdded: count => `${count} ${count === 1 ? 'task' : 'tasks'} added`,
   thisSession: 'This session',
   allSessions: 'All sessions',
   others: 'others',
@@ -95,6 +101,8 @@ const ja: Dictionary = {
   trail: '経緯',
   plan: '計画',
   isNew: '新着',
+  started: '開始',
+  tasksAdded: count => `${count} 件のタスクを追加`,
   thisSession: 'このセッション',
   allSessions: '全セッション',
   others: 'ほか',

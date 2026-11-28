@@ -68,3 +68,14 @@ export function expectTableRow(row: ReturnType<typeof partsOf>, width: number): 
   expect(row.right).toBe(row.right.trimEnd())
   expect(cellWidth(row.left) + cellWidth(row.right)).toBeLessThanOrEqual(width)
 }
+
+/** Each Text that holds a string directly, with its own props, in document order. */
+export function runsOf(node: unknown): { text: string; props: Record<string, unknown> }[] {
+  if (typeof node !== 'object' || node === null) return []
+  if (Array.isArray(node)) return node.flatMap(runsOf)
+  const element = node as Drawn
+  const children = childrenOf(element)
+  const own = children.filter(child => typeof child === 'string' || typeof child === 'number').join('')
+  const runs = element.type === 'Text' && own !== '' ? [{ text: own, props: element.props ?? {} }] : []
+  return [...runs, ...children.flatMap(runsOf)]
+}
