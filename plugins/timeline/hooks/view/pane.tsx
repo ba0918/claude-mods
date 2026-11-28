@@ -5,7 +5,7 @@ import { measureAll } from '../model/tasks'
 import type { Revision, Task, Tree } from '../model/tasks'
 import type { SessionState } from '../model/stored'
 import type { Dictionary } from './look'
-import { newIcon, percent, sessionIcons, taskIcons } from './look'
+import { activeLook, newIcon, percent, sessionIcons, taskIcons } from './look'
 import { doneText, trailOf, treeView, valueText } from './derive'
 import type { TreeView } from './derive'
 import { alignRight, cellWidth, cutToCells, roomLeft } from './cells'
@@ -38,6 +38,8 @@ export type ThisSessionInput = {
   words: Dictionary
   /** Read-only views of another session draw no tabs here: the list draws its own back control. */
   keyPrefix: string
+  /** The motion's frame while a turn runs; absent, nothing moves. */
+  frame?: number
 }
 
 const TRAIL_SHOWN = 100
@@ -84,7 +86,7 @@ function nowSection(ui: Table, view: TreeView, input: ThisSessionInput, actions:
   return [
     heading(ui, input.words.now, input.columns),
     ...tasks.map((task, index) => {
-      const look = taskIcons[task.status]
+      const look = task.status === 'active' ? activeLook(input.frame) : taskIcons[task.status]
       const isBlocked = task.status === 'blocked'
       const indent = cellWidth(`${look.icon} `)
       const value = values[index] ?? ''
@@ -234,13 +236,14 @@ function planRows(ui: Table, tree: Tree, input: ThisSessionInput, actions: PaneA
         </Text>,
       )
     }
-    const title = cutToCells(task.title, roomLeft(input.columns, cellWidth(`${pad}${taskIcons[task.status].icon} `), right))
+    const look = task.status === 'active' ? activeLook(input.frame) : taskIcons[task.status]
+    const title = cutToCells(task.title, roomLeft(input.columns, cellWidth(`${pad}${look.icon} `), right))
     return tableRow(
       ui,
       input.columns,
       <Button key={`${input.keyPrefix}leaf:${task.id}`} plain onPress={() => actions.openDetails(task.id)}>
         {guide}
-        {icon(ui, taskIcons[task.status])} <Text>{title}</Text>
+        {icon(ui, look)} <Text>{title}</Text>
       </Button>,
       row.value !== undefined && <Text dimColor>{alignRight(row.value, right)}</Text>,
     )
@@ -314,12 +317,12 @@ function header(ui: Table, view: TreeView, input: ThisSessionInput, actions: Pan
 }
 
 /** The tree's progress bar across the row, the percentage at its right. */
-function barWithPercent(ui: Table, view: TreeView, width: number) {
+function barWithPercent(ui: Table, view: TreeView, width: number, frame: number | undefined) {
   const { Text } = ui
   const figure = ` ${alignRight(percent(view.progress, view.isDone), PERCENT_CELLS)}`
   return (
     <Text>
-      {progressBar(ui, view.parts, width - cellWidth(figure))}
+      {progressBar(ui, view.parts, width - cellWidth(figure), frame)}
       <Text bold>{figure}</Text>
     </Text>
   )
@@ -380,7 +383,7 @@ export function thisSession(ui: Table, input: ThisSessionInput, actions: PaneAct
             {tree.description}
           </Text>,
         ]),
-    barWithPercent(ui, view, input.columns),
+    barWithPercent(ui, view, input.columns, input.frame),
     countsRow(ui, view, input.words),
     nowSection(ui, view, input, actions),
   ]

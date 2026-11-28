@@ -15,6 +15,14 @@ export const taskIcons: Record<Status, Look> = {
   retired: { icon: '×' },
 }
 
+/** The working icon's frames, shown in turn in place of an active leaf's icon while a turn runs. */
+export const workingFrames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'] as const
+
+/** An active leaf's look: the working frame `frame` points at while a turn runs (`frame` given), otherwise `▶`. */
+export function activeLook(frame: number | undefined): Look {
+  return frame === undefined ? taskIcons.active : { icon: workingFrames[frame % workingFrames.length] ?? taskIcons.active.icon, color: 'suggestion' }
+}
+
 export const newIcon: Look & { color: string } = { icon: '●', color: 'claude' }
 
 export const sessionIcons: Record<SessionState, Look & { color: string }> = {

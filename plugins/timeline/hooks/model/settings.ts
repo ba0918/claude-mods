@@ -1,4 +1,4 @@
-// The four settings, read from the plugin's options.
+// The five settings, read from the plugin's options.
 import type { PluginOptions } from 'claude-code'
 
 export type Language = 'en' | 'ja'
@@ -8,6 +8,7 @@ export type Settings = {
   keepBuiltinTaskTools: boolean
   openPaneAutomatically: boolean
   requestsBeforeReminder: number
+  animateWhileWorking: boolean
 }
 
 export const defaultRequestsBeforeReminder = 24
@@ -21,5 +22,6 @@ export function settingsOf(options: PluginOptions): Settings {
     openPaneAutomatically: options.openPaneAutomatically !== false,
     requestsBeforeReminder:
       typeof count === 'number' && Number.isInteger(count) && count > 0 ? count : defaultRequestsBeforeReminder,
+    animateWhileWorking: options.animateWhileWorking !== false,
   }
 }

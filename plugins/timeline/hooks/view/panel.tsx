@@ -27,6 +27,8 @@ export type PanelInput = {
   columns: number
   isInline: boolean
   words: Dictionary
+  /** The motion's frame while this session's turn runs; never applied to another session's view. */
+  frame?: number
 }
 
 function layout(
@@ -35,6 +37,7 @@ function layout(
   actions: PaneActions,
   source: { trees: readonly Tree[]; selected: string | null; lastPromptAt: number | null; state: SessionState },
   keyPrefix: string,
+  frame?: number,
 ): RenderChildren[] {
   const { Text } = ui
   const shown = source.trees.find(tree => tree.id === input.view.viewedTree) ?? source.trees.find(tree => tree.id === source.selected)
@@ -54,6 +57,7 @@ function layout(
       isInline: input.isInline,
       words: input.words,
       keyPrefix,
+      frame,
     },
     actions,
   )
@@ -77,7 +81,7 @@ export function paneTree(ui: Table, input: PanelInput, actions: PanelActions) {
       ? allSessions(ui, input, actions)
       : input.record === null
         ? [storageLine(ui, input.words, input.columns)]
-        : layout(ui, input, actions, input.record, '')
+        : layout(ui, input, actions, input.record, '', input.frame)
   return (
     <Box flexDirection="column" paddingX={1}>
       {body}

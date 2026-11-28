@@ -8,6 +8,7 @@ import { measureAll } from '../model/tasks'
 import { toolSpecs } from '../model/specs'
 import { changeActivity, changeBinding, changeReceipts, changeView, getBinding, idleActivity, initialView, latestRecord, PANE_ID, setRecord, setStorageNoticePending } from '../state'
 import { dictionary } from '../view/look'
+import { resumeMotion, stopMotion } from './motion'
 import { refreshOthers } from './others'
 import { changeRecord, deleteOldFiles, fileName, inRecordTurn, persist, sessionsDir } from './storage'
 import type { TimelineBinding, TimelineRecord } from '../../types'
@@ -73,6 +74,7 @@ async function loadSession($: EngineInterface, sessionId: string, settings: Sett
   if (previous !== null && previous.sessionId !== sessionId) await endBinding($)
   await changeReceipts($, () => [])
   await changeActivity($, () => idleActivity)
+  await stopMotion($)
   await changeView($, () => initialView)
   await setStorageNoticePending($, false)
   const child = await $.env.get('CLAUDE_CODE_CHILD_SESSION')
@@ -141,6 +143,7 @@ export async function bind($: EngineInterface, settings: Settings): Promise<Time
   if (binding.isWorking) {
     await register($, settings)
     arm($)
+    await resumeMotion($)
   }
   return binding
 }

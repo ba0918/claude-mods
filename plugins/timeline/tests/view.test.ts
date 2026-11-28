@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'claude-code/testing'
-import { barCells, dictionary, percent, sessionIcons, taskIcons } from '../hooks/view/look'
+import { barCells, dictionary, percent, sessionIcons, taskIcons, workingFrames } from '../hooks/view/look'
 import { applyBatch, measureAll } from '../hooks/model/tasks'
 
 describe('percentages and bars', () => {
@@ -51,6 +51,7 @@ describe('labels and icons', () => {
       running: ['▶', 'suggestion', false],
       'all-done': ['✓', 'success', false],
     })
+    expect(workingFrames).toEqual(['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'])
     const task = Object.values(taskIcons).map(look => look.icon)
     const session = Object.values(sessionIcons).map(look => look.icon)
     expect(new Set(task).size).toBe(task.length)

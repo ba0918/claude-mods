@@ -1,0 +1,38 @@
+// The working icon's frames and the bar's travelling cell: one counter in state,
+// advanced only while a turn of the main conversation runs, so an idle session
+// is never redrawn for it.
+import type { EngineInterface, Timer } from 'claude-code'
+
+import { changeMotion, getMotion } from '../state'
+
+/** Milliseconds between two frames. */
+export const FRAME_MS = 200
+
+/** The frame timer of this module environment; a reload stops it and starts afresh. */
+let timer: Timer | undefined
+
+function run($: EngineInterface): void {
+  if (timer !== undefined) return
+  timer = $.clock.every(FRAME_MS, () => void changeMotion($, frame => (frame === null ? null : frame + 1)).catch(() => undefined))
+}
+
+/** Starts the motion at its first frame: a main turn has started. */
+export async function startMotion($: EngineInterface): Promise<void> {
+  await changeMotion($, () => 0)
+  run($)
+}
+
+/** Stops the motion: the main turn has ended, or another session is bound. */
+export async function stopMotion($: EngineInterface): Promise<void> {
+  timer?.cancel()
+  timer = undefined
+  await changeMotion($, () => null)
+}
+
+/**
+ * Starts the timer again after a reload stopped it, while the motion is still
+ * on. A plain read: this runs at every entry point, and must write nothing.
+ */
+export async function resumeMotion($: EngineInterface): Promise<void> {
+  if (timer === undefined && (await getMotion($)) !== null) run($)
+}

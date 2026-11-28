@@ -9,14 +9,33 @@ import type { Look } from './look'
 /** The elements the views draw with: the same on every surface. */
 export type Table = Pick<Elements['terminal'], 'Box' | 'Text' | 'Button'>
 
-/** A one-row progress bar: done, active and blocked in their colours, the rest dimmed. */
-export function progressBar(ui: Table, parts: Parts, width: number) {
+/**
+ * A one-row progress bar: done, active and blocked in their colours, the rest
+ * dimmed. Given a `frame`, one brighter cell of the active share, at the frame's
+ * place along it, stands out from the rest of the share, drawn dimmed.
+ */
+export function progressBar(ui: Table, parts: Parts, width: number, frame?: number) {
   const { Text } = ui
   const cells = barCells(parts, Math.max(1, width))
+  const bright = frame === undefined || cells.active === 0 ? undefined : frame % cells.active
   return (
     <Text>
       <Text color="success">{'━'.repeat(cells.done)}</Text>
-      <Text color="suggestion">{'━'.repeat(cells.active)}</Text>
+      {bright === undefined ? (
+        <Text color="suggestion">{'━'.repeat(cells.active)}</Text>
+      ) : (
+        <Text>
+          <Text color="suggestion" dimColor>
+            {'━'.repeat(bright)}
+          </Text>
+          <Text color="suggestion" bold>
+            ━
+          </Text>
+          <Text color="suggestion" dimColor>
+            {'━'.repeat(cells.active - bright - 1)}
+          </Text>
+        </Text>
+      )}
       <Text color="warning">{'━'.repeat(cells.blocked)}</Text>
       <Text dimColor>{'─'.repeat(cells.rest)}</Text>
     </Text>

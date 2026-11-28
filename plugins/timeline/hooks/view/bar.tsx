@@ -1,6 +1,6 @@
 // The row above the prompt.
 import type { Dictionary } from './look'
-import { newIcon, percent, sessionIcons, taskIcons } from './look'
+import { activeLook, newIcon, percent, sessionIcons, taskIcons } from './look'
 import { valueText } from './derive'
 import { cellWidth, cutSegments, roomLeft } from './cells'
 import type { TreeView } from './derive'
@@ -12,11 +12,13 @@ export type BarInput = {
   others: { awaitingPermission: number; awaitingInput: number }
   columns: number
   words: Dictionary
+  /** The motion's frame while a turn runs; absent, nothing moves. */
+  frame?: number
 }
 
 const GAP_TEXT = '   '
 
-export function barRow(ui: Table, { view, others, columns, words }: BarInput) {
+export function barRow(ui: Table, { view, others, columns, words, frame }: BarInput) {
   const { Box, Text } = ui
   const leaf = view.active[0]
   const barWidth = Math.max(10, Math.min(24, columns - 76))
@@ -39,7 +41,7 @@ export function barRow(ui: Table, { view, others, columns, words }: BarInput) {
   const rightWidth = cellWidth(parts.isNew + parts.blocked + othersText) + barWidth + cellWidth(figure)
   const value = leaf === undefined ? undefined : valueText(leaf, words.status)
   const more = view.active.length - 1
-  const look = leaf === undefined ? taskIcons[view.status] : taskIcons.active
+  const look = leaf === undefined ? taskIcons[view.status] : activeLook(frame)
   const [title = '', done = '', rest = '', treeTitle = ''] = cutSegments(
     leaf === undefined
       ? [view.tree.title]
@@ -75,7 +77,7 @@ export function barRow(ui: Table, { view, others, columns, words }: BarInput) {
             {GAP_TEXT}
           </Text>
         )}
-        {progressBar(ui, view.parts, barWidth)}
+        {progressBar(ui, view.parts, barWidth, frame)}
         <Text bold>{figure}</Text>
       </Text>
     </Box>

@@ -6,6 +6,7 @@ import { settingsOf } from './model/settings'
 import { noteActivity } from './session/activity'
 import { bind, endBinding, openPane } from './session/bind'
 import { countRequest, promptContext, restartCount } from './session/guide'
+import { startMotion, stopMotion } from './session/motion'
 import { serveTool } from './session/serve'
 import { noteTranscript } from './session/transcript'
 import { othersCounts, sessionView } from './session/views'
@@ -13,7 +14,7 @@ import { barRow, storageLine } from './view/bar'
 import { cardBlock, summaryOf } from './view/card'
 import { paneTree } from './view/panel'
 import type { PanelActions } from './view/panel'
-import { changeView, getBinding, getView, PANE_ID } from './state'
+import { changeView, getBinding, getMotion, getView, PANE_ID } from './state'
 import { dictionary } from './view/look'
 
 const FAILED = 'timeline failed to answer this call.'
@@ -82,6 +83,7 @@ export const register: Register = (on, options) => {
     const binding = await bind($, settings)
     if (binding.isWorking) await restartCount($)
     await noteActivity($, settings, 'turn-start')
+    if (binding.isWorking && settings.animateWhileWorking) await startMotion($)
     return next(e)
   })
 
@@ -90,7 +92,10 @@ export const register: Register = (on, options) => {
     // A turn interrupted or ended by an error raises no classic.Stop, yet it has ended.
     if (e.agentId === undefined) {
       const binding = await bind($, settings)
-      if (binding.isWorking) await noteTranscript($, undefined, true)
+      if (binding.isWorking) {
+        await noteTranscript($, undefined, true)
+        await stopMotion($)
+      }
     }
     return next(e)
   })
@@ -149,7 +154,8 @@ export const register: Register = (on, options) => {
     const words = dictionary(settings.language)
     if (session.kind === 'unavailable') return storageLine(ui, words, e.props.bodyColumns)
     if (session.kind !== 'ok' || session.view === undefined) return next(e)
-    return barRow(ui, { view: session.view, others: othersCounts(session), columns: e.props.bodyColumns, words })
+    const frame = await getMotion($)
+    return barRow(ui, { view: session.view, others: othersCounts(session), columns: e.props.bodyColumns, words, frame: frame ?? undefined })
   })
 
   on('ui.render', { component: 'ToolUse', props: { tool: 'mcp__timeline__tasks' } }, async ($, e, next) => {
@@ -166,6 +172,7 @@ export const register: Register = (on, options) => {
     const session = await sessionView($, settings)
     if (session.kind === 'none') return next(e)
     const view = await getView($)
+    const frame = session.kind === 'ok' ? await getMotion($) : null
     const actions: PanelActions = {
       showTree: treeId => void changeView($, value => ({ ...value, viewedTree: treeId, details: null })),
       openPlan: () => void changeView($, value => ({ ...value, isPlanOpen: true })),
@@ -188,6 +195,7 @@ export const register: Register = (on, options) => {
         columns: Math.max(20, e.props.bodyColumns - 2),
         isInline: e.props.placement === 'inline',
         words: dictionary(settings.language),
+        frame: frame ?? undefined,
       },
       actions,
     )

@@ -108,6 +108,8 @@ declare module 'claude-code' {
       isStorageNoticePending: boolean
       others: readonly TimelineOtherSession[]
       view: TimelineView
+      /** The frame of the motion while a turn runs; null when nothing moves. */
+      motion: number | null
     }
   }
 }

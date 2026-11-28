@@ -21,6 +21,8 @@ const othersAtom = atom({ plugin: 'timeline', key: 'others' } as const, [])
 export const initialView: TimelineView = { tab: 'this', viewedTree: null, isPlanOpen: false, groups: {}, details: null, viewedSession: null }
 const viewAtom = atom({ plugin: 'timeline', key: 'view' } as const, initialView)
 
+const motionAtom = atom({ plugin: 'timeline', key: 'motion' } as const, null)
+
 export { PANE_ID } from './model/places'
 
 export const idleActivity: TimelineActivity = { isTurnRunning: false, openRequests: [], requestsSinceUpdate: 0 }
@@ -104,4 +106,13 @@ export async function getView($: EngineInterface): Promise<TimelineView> {
 /** Changes what the pane shows; called from a press, never while drawing. */
 export async function changeView($: EngineInterface, change: (value: TimelineView) => TimelineView): Promise<void> {
   await update($, viewAtom, change)
+}
+
+/** The motion's frame, or null when nothing moves. */
+export async function getMotion($: EngineInterface): Promise<number | null> {
+  return read($, motionAtom)
+}
+
+export async function changeMotion($: EngineInterface, change: (value: number | null) => number | null): Promise<void> {
+  await update($, motionAtom, change)
 }
