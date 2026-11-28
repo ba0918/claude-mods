@@ -157,7 +157,7 @@ Pressing a report replaces the tab's content, with a back control as in
 [task details](timeline-display.md#operations):
 
 1. `15 min report` or `1 h report`, and the period at the right.
-2. The number of task changes, dimmed.
+2. The number of task changes (`1 change`, `12 changes`), dimmed.
 3. `Progress`, `Open questions` (`uncertainties`) and `Things you can do` (`userActions`): every
    sentence whole and wrapped, one list item each; a section whose list is empty is left out
    with its heading.
@@ -168,7 +168,8 @@ Pressing a report replaces the tab's content, with a back control as in
    time and first `progress` sentence on one row. Pressing one shows that report; back returns
    to the 1-hour report.
 
-Nothing in report details is cut.
+No sentence of the report itself is cut. The rows that lead to another view (a task, an
+included report) keep to their row, as such rows do elsewhere.
 
 Success: for a 15-minute report with two `progress` sentences, no uncertainty and one user
 action, covering changes of two tasks, the details show `Progress` with two items, no
