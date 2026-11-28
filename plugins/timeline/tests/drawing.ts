@@ -79,3 +79,18 @@ export function runsOf(node: unknown): { text: string; props: Record<string, unk
   const runs = element.type === 'Text' && own !== '' ? [{ text: own, props: element.props ?? {} }] : []
   return [...runs, ...children.flatMap(runsOf)]
 }
+
+/** The first element, in document order, whose props satisfy `test`. */
+export function findNode(node: unknown, test: (props: Record<string, unknown>) => boolean): Drawn | undefined {
+  if (typeof node !== 'object' || node === null) return undefined
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = findNode(child, test)
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
+  const element = node as Drawn
+  if (test(element.props ?? {})) return element
+  return findNode(childrenOf(element), test)
+}

@@ -26,6 +26,8 @@ export const sessionIcons: Record<SessionState, Look & { color: string }> = {
 
 export type Dictionary = {
   status: Record<Status, string>
+  /** The session state badge's labels. */
+  sessionState: Record<SessionState, string>
   now: string
   trail: string
   plan: string
@@ -68,6 +70,7 @@ function duration(ms: number, units: { d: string; h: string; m: string }): strin
 
 const en: Dictionary = {
   status: { done: 'done', active: 'active', pending: 'pending', blocked: 'blocked', paused: 'paused', retired: 'retired' },
+  sessionState: { running: 'running', 'awaiting-input': 'awaiting input', 'awaiting-permission': 'awaiting permission', 'all-done': 'all done' },
   now: 'Now',
   trail: 'Trail',
   plan: 'Plan',
@@ -97,6 +100,7 @@ const en: Dictionary = {
 
 const ja: Dictionary = {
   status: { done: '完了', active: '作業中', pending: '未着手', blocked: '待ち', paused: '一時停止', retired: '取りやめ' },
+  sessionState: { running: '実行中', 'awaiting-input': '入力待ち', 'awaiting-permission': '許可待ち', 'all-done': '全タスク完了' },
   now: 'いま',
   trail: '経緯',
   plan: '計画',

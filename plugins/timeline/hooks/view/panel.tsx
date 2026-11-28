@@ -2,7 +2,7 @@
 import type { RenderChildren } from 'claude-code'
 
 import { sessionList } from '../model/sessions'
-import type { StoredFile } from '../model/stored'
+import type { SessionState, StoredFile } from '../model/stored'
 import type { Tree } from '../model/tasks'
 import { storageLine } from './bar'
 import { sessionListView } from './list'
@@ -33,7 +33,7 @@ function layout(
   ui: Table,
   input: PanelInput,
   actions: PaneActions,
-  source: { trees: readonly Tree[]; selected: string | null; lastPromptAt: number | null },
+  source: { trees: readonly Tree[]; selected: string | null; lastPromptAt: number | null; state: SessionState },
   keyPrefix: string,
 ): RenderChildren[] {
   const { Text } = ui
@@ -44,6 +44,7 @@ function layout(
     {
       trees: source.trees,
       shown,
+      state: source.state,
       lastPromptAt: source.lastPromptAt,
       isPlanOpen: input.view.isPlanOpen,
       groups: input.view.groups[shown.id] ?? {},

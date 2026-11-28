@@ -3,7 +3,7 @@ import type { Engine } from 'claude-code/testing'
 import { parseReadResult } from '../hooks/model/tools'
 import { dictionary } from '../hooks/view/look'
 import { cellWidth } from '../hooks/view/cells'
-import { childrenOf, expectTableRow, holderOf, parentOf, partsOf, runsOf, textOf } from './drawing'
+import { childrenOf, expectTableRow, findNode, holderOf, parentOf, partsOf, runsOf, textOf } from './drawing'
 import { PROJECT_DIR, installWorld } from './world'
 import type { World } from './world'
 import { PANE_ID } from '../hooks/model/places'
@@ -131,6 +131,66 @@ describe('this session, the trail', () => {
       expect(text).toContain(`${EN.isNew} 1`)
       await ui.unmount()
     }
+  })
+})
+
+/** The badge: the one run drawn in inverse colours outside the tabs. */
+function badgeOf(drawn: unknown): string | undefined {
+  return runsOf(drawn).find(run => run.props.inverse === true)?.text.trim()
+}
+
+describe('this session, the top', () => {
+  test('the state badge, in inverse colours, is above the title and has the time since the tree was created at its right', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    for (const surface of SURFACES) {
+      const ui = await mountPane($, surface)
+      const drawn = await ui.drawn()
+      expect(badgeOf(drawn)).toBe(`❯ ${EN.sessionState['awaiting-input']}`)
+      const text = textOf(drawn, '\n')
+      expect(text.indexOf(EN.sessionState['awaiting-input'])).toBeLessThan(text.indexOf('Auth overhaul'))
+      const top = partsOf(holderOf(drawn, findNode(drawn, props => props.inverse === true)))
+      expectTableRow(top, ROW)
+      expect(top.right).toBe(EN.elapsed(2 * 60_000))
+      await ui.unmount()
+    }
+  })
+
+  test('the badge says running while a turn is in progress', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    await $.turn.start({ text: 'go', turnId: 't1' })
+    const ui = await mountPane($, 'terminal')
+    expect(badgeOf(await ui.drawn())).toBe(`▶ ${EN.sessionState.running}`)
+    await ui.unmount()
+  })
+
+  test('with two trees, the list of trees is between the badge and the title', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await call($, 'mcp__timeline__tree', { action: 'start', title: 'Second goal', description: 'Another purpose.' })
+    await sampleTree($, world)
+    const ui = await mountPane($, 'terminal')
+    const text = textOf(await ui.drawn(), '\n')
+    const badge = text.indexOf(EN.sessionState['awaiting-input'])
+    const list = text.indexOf('Second goal')
+    expect(badge).toBeGreaterThan(-1)
+    expect(list).toBeGreaterThan(badge)
+    expect(text.indexOf('Auth overhaul', list + 1)).toBeGreaterThan(list)
+    await ui.unmount()
+  })
+
+  test('the progress bar has the percentage at its right', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    const ui = await mountPane($, 'terminal')
+    const bar = (await ui.findAll({ type: 'Text', text: /^[━─]+ +\d+%$/ }))[0]?.text ?? ''
+    expect(bar).toMatch(/ 33%$/)
+    expect(cellWidth(bar)).toBe(ROW)
+    await ui.unmount()
   })
 })
 
@@ -454,6 +514,9 @@ describe('this session, narrow', () => {
       expect(text).not.toContain('Trail')
       expect(text).not.toContain('Plan')
       expect(text).toContain('Retry on expiry')
+      expect(badgeOf(await ui.drawn())).toBe(`❯ ${EN.sessionState['awaiting-input']}`)
+      expect(text).toContain('Auth overhaul')
+      expect(text).not.toContain('Stop users being logged out')
       await ui.unmount()
     }
   })

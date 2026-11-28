@@ -3,12 +3,13 @@ import type { RenderChildren } from 'claude-code'
 
 import { measureAll } from '../model/tasks'
 import type { Revision, Task, Tree } from '../model/tasks'
+import type { SessionState } from '../model/stored'
 import type { Dictionary } from './look'
-import { newIcon, percent, taskIcons } from './look'
+import { newIcon, percent, sessionIcons, taskIcons } from './look'
 import { doneText, trailOf, treeView, valueText } from './derive'
 import type { TreeView } from './derive'
 import { alignRight, cellWidth, cutToCells, roomLeft } from './cells'
-import { SMALL_BAR_CELLS, icon, progressBar, smallBar, tableRow } from './pieces'
+import { PERCENT_CELLS, SMALL_BAR_CELLS, icon, progressBar, smallBar, tableRow } from './pieces'
 import type { Table } from './pieces'
 
 /** What a press in the pane asks for; the hook turns each into a view change. */
@@ -25,6 +26,8 @@ export type ThisSessionInput = {
   trees: readonly Tree[]
   /** The tree shown: the viewed one, else the model's selected one. */
   shown: Tree | undefined
+  /** The state of the session the tree belongs to, for the badge. */
+  state: SessionState
   lastPromptAt: number | null
   isPlanOpen: boolean
   groups: Readonly<Record<string, boolean>>
@@ -275,9 +278,19 @@ function countsRow(ui: Table, view: TreeView, words: Dictionary) {
   )
 }
 
+/** The state badge with the time since the tree was created; the list of trees; the title. */
 function header(ui: Table, view: TreeView, input: ThisSessionInput, actions: PaneActions) {
   const { Box, Button, Text } = ui
+  const look = sessionIcons[input.state]
   return [
+    tableRow(
+      ui,
+      input.columns,
+      <Text inverse bold color={look.color}>
+        {` ${look.icon} ${input.words.sessionState[input.state]} `}
+      </Text>,
+      <Text dimColor>{input.words.elapsed(input.now - view.tree.createdAt)}</Text>,
+    ),
     input.trees.length > 1 ? (
       <Box width={input.columns} flexWrap="wrap" gap={1}>
         {input.trees.map(tree => (
@@ -289,16 +302,22 @@ function header(ui: Table, view: TreeView, input: ThisSessionInput, actions: Pan
         ))}
       </Box>
     ) : null,
-    <Box width={input.columns} justifyContent="space-between">
-      <Text bold wrap="truncate-end">
-        {view.tree.title}
-      </Text>
-      <Text>
-        <Text dimColor>{input.words.elapsed(input.now - view.tree.createdAt)}{'  '}</Text>
-        <Text bold>{percent(view.progress, view.isDone)}</Text>
-      </Text>
-    </Box>,
+    <Text bold wrap="truncate-end">
+      {cutToCells(view.tree.title, input.columns)}
+    </Text>,
   ]
+}
+
+/** The tree's progress bar across the row, the percentage at its right. */
+function barWithPercent(ui: Table, view: TreeView, width: number) {
+  const { Text } = ui
+  const figure = ` ${alignRight(percent(view.progress, view.isDone), PERCENT_CELLS)}`
+  return (
+    <Text>
+      {progressBar(ui, view.parts, width - cellWidth(figure))}
+      <Text bold>{figure}</Text>
+    </Text>
+  )
 }
 
 function detailsView(ui: Table, tree: Tree, taskId: string, input: ThisSessionInput, actions: PaneActions) {
@@ -352,11 +371,11 @@ export function thisSession(ui: Table, input: ThisSessionInput, actions: PaneAct
     ...(input.isInline || tree.description === ''
       ? []
       : [
-          <Text wrap="wrap" maxLines={2}>
+          <Text wrap="wrap" maxLines={2} dimColor>
             {tree.description}
           </Text>,
         ]),
-    progressBar(ui, view.parts, input.columns),
+    barWithPercent(ui, view, input.columns),
     countsRow(ui, view, input.words),
     nowSection(ui, view, input, actions),
   ]
