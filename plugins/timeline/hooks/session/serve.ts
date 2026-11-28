@@ -6,9 +6,10 @@ import type { ToolName } from '../model/specs'
 import { serialize } from '../model/stored'
 import { runPull, runRead, runTasks, runTree } from '../model/tools'
 import type { SessionModel, ToolOutcome } from '../model/tools'
-import { changeActivity, changeReceipts, changeRecordValue, getReceipts, getRecord } from '../state'
+import { changeActivity, changeReceipts, getRecord, latestReceipts, latestRecord } from '../state'
 import { bind, openPane } from './bind'
-import { persist } from './storage'
+import { inRecordTurn, persist, replaceRecord } from './storage'
+import type { TimelineRecord } from '../../types'
 
 export const STORAGE_UNAVAILABLE =
   'Timeline storage is unavailable for this session. Continue the ordinary work without creating a replacement tree.'
@@ -44,28 +45,41 @@ export async function serveTool(
   if (!binding.isWorking) return { deny: 'timeline does not work in this session.' }
   if (e.agentId !== undefined) return { deny: 'timeline tools are for the main conversation; report your progress to it instead.' }
   if (binding.storage !== 'ok') return { deny: STORAGE_UNAVAILABLE }
-  const isWrite = name === 'tree' || name === 'tasks'
-  if (isWrite) {
-    const seen = (await getReceipts($)).find(receipt => receipt.id === e.tool_use_id)
-    if (seen !== undefined) return { result: seen.text }
+  if (name === 'pull' || name === 'read') {
+    const record = await getRecord($)
+    if (record === null) return { deny: STORAGE_UNAVAILABLE }
+    const outcome = run(name, { trees: record.trees, selected: record.selected }, inputOf(e), await $.clock.now())
+    return outcome.error !== undefined ? { deny: outcome.error } : { result: outcome.text }
   }
-  const record = await getRecord($)
-  if (record === null) return { deny: STORAGE_UNAVAILABLE }
+  const answer = await inRecordTurn(() => applyWrite($, name, e))
+  if (answer.isFirstTree && settings.openPaneAutomatically) await openPane($).catch(() => undefined)
+  return answer.reply
+}
+
+/**
+ * A `tree` or `tasks` call in the record's turn: applied to the record as it
+ * stands, written, and only then kept, so a refused or failed call changes nothing.
+ */
+async function applyWrite(
+  $: EngineInterface,
+  name: 'tree' | 'tasks',
+  e: Record<string, unknown> & { tool_use_id: string },
+): Promise<{ reply: { result: string } | { deny: string }; isFirstTree: boolean }> {
+  const refused = (deny: string) => ({ reply: { deny }, isFirstTree: false })
+  const seen = (await latestReceipts($)).find(receipt => receipt.id === e.tool_use_id)
+  if (seen !== undefined) return { reply: { result: seen.text }, isFirstTree: false }
+  const record = await latestRecord($)
+  if (record === null) return refused(STORAGE_UNAVAILABLE)
   const outcome = run(name, { trees: record.trees, selected: record.selected }, inputOf(e), await $.clock.now())
-  if (outcome.error !== undefined) return { deny: outcome.error }
-  if (!isWrite || outcome.model === undefined) return { result: outcome.text }
-  const { trees, selected } = outcome.model
-  const sizeError = serialize({ ...record, trees, selected, lastWriteAt: 0 }).error
-  if (sizeError !== undefined) return { deny: sizeError }
-  const next = await changeRecordValue($, current => ({ ...current, trees, selected }))
-  if (next === null) return { deny: STORAGE_UNAVAILABLE }
+  if (outcome.error !== undefined) return refused(outcome.error)
+  if (outcome.model === undefined) return { reply: { result: outcome.text }, isFirstTree: false }
+  const next: TimelineRecord = { ...record, trees: outcome.model.trees, selected: outcome.model.selected }
+  const sizeError = serialize({ ...next, lastWriteAt: 0 }).error
+  if (sizeError !== undefined) return refused(sizeError)
   const writeError = await persist($, next)
-  if (writeError !== undefined) {
-    await changeRecordValue($, current => ({ ...current, trees: record.trees, selected: record.selected }))
-    return { deny: writeError }
-  }
+  if (writeError !== undefined) return refused(writeError)
+  if (!(await replaceRecord($, record, next))) return refused(STORAGE_UNAVAILABLE)
   await changeReceipts($, list => [...list, { id: e.tool_use_id, text: outcome.text }].slice(-RECEIPTS))
   if (name === 'tasks') await changeActivity($, activity => ({ ...activity, requestsSinceUpdate: 0 }))
-  if (record.trees.length === 0 && next.trees.length > 0 && settings.openPaneAutomatically) await openPane($).catch(() => undefined)
-  return { result: outcome.text }
+  return { reply: { result: outcome.text }, isFirstTree: record.trees.length === 0 && next.trees.length > 0 }
 }

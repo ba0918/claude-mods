@@ -18,6 +18,11 @@ export type World = {
   remove: (path: string) => void
   /** Paths in the order they were written. */
   writes: string[]
+  /**
+   * Holds the next write of a path ending in `suffix` until `release` is
+   * called; released with `fail`, the write is refused.
+   */
+  holdNextWrite: (suffix: string) => { release: (fail: boolean) => void }
   setSessionId: (id: string) => void
   sessionId: () => string
   setMachine: (sysname: string) => void
@@ -53,6 +58,7 @@ export function installWorld(on: On, options: WorldOptions = {}): World {
   let sessionId = options.sessionId ?? 'session-a'
   let sysname = 'Linux'
   let toolUses: readonly ToolUseReply[] = []
+  let held: { suffix: string; released: Promise<boolean> } | undefined
   const world: World = {
     clock,
     files,
@@ -66,6 +72,14 @@ export function installWorld(on: On, options: WorldOptions = {}): World {
       mtimes.delete(path)
     },
     writes,
+    holdNextWrite: suffix => {
+      let release: (fail: boolean) => void = () => undefined
+      const released = new Promise<boolean>(resolve => {
+        release = resolve
+      })
+      held = { suffix, released }
+      return { release }
+    },
     setSessionId: id => {
       sessionId = id
     },
@@ -88,7 +102,12 @@ export function installWorld(on: On, options: WorldOptions = {}): World {
     const text = files.get(e.path)
     return text === undefined ? { deny: `${e.path} failed: ENOENT` } : { value: text }
   })
-  on('fs.write', (_, e) => {
+  on('fs.write', async (_, e) => {
+    if (held !== undefined && e.path.endsWith(held.suffix)) {
+      const { released } = held
+      held = undefined
+      if (await released) return { deny: `${e.path} failed: EIO` }
+    }
     files.set(e.path, e.text)
     mtimes.set(e.path, clock.now())
     writes.push(e.path)

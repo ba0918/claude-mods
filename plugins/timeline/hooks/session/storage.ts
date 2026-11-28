@@ -4,7 +4,7 @@ import type { EngineInterface } from 'claude-code'
 import { sessionsFolder } from '../model/places'
 import { chooseDeletions, parse, serialize } from '../model/stored'
 import type { DeletionCandidate, StoredFile } from '../model/stored'
-import { changeBinding, changeRecordValue, getBinding } from '../state'
+import { changeBinding, changeRecordValue, getBinding, latestRecord } from '../state'
 import type { TimelineRecord } from '../../types'
 
 /**
@@ -46,15 +46,41 @@ export async function persist($: EngineInterface, record: TimelineRecord): Promi
   return undefined
 }
 
-/** Applies a change to the bound record, keeps it in state and writes it when a file exists. */
-export async function changeRecord($: EngineInterface, change: (record: TimelineRecord) => TimelineRecord): Promise<void> {
-  let isChanged = false
-  const after = await changeRecordValue($, current => {
-    const next = change(current)
-    isChanged = next !== current
-    return next
+let turns: Promise<unknown> = Promise.resolve()
+
+/**
+ * Runs `job` after every job queued before it, so that each change of the
+ * record is made to the record as the earlier ones left it and no write
+ * overtakes another. Every change of the bound record goes through here; a
+ * job never queues another, which would wait for itself.
+ */
+export function inRecordTurn<T>(job: () => Promise<T>): Promise<T> {
+  const result = turns.then(job, job)
+  turns = result.catch(() => undefined)
+  return result
+}
+
+/** Replaces the bound record with `next`, unless another session has been bound since `current` was read. */
+export async function replaceRecord($: EngineInterface, current: TimelineRecord, next: TimelineRecord): Promise<boolean> {
+  let isReplaced = false
+  await changeRecordValue($, value => {
+    isReplaced = value.sessionId === current.sessionId
+    return isReplaced ? next : value
   })
-  if (isChanged && after !== null) await persist($, after)
+  return isReplaced
+}
+
+/**
+ * Applies a change to the bound record in its turn, keeps it in state and
+ * writes it when a file exists; a failed write keeps the change in state.
+ */
+export function changeRecord($: EngineInterface, change: (record: TimelineRecord) => TimelineRecord | Promise<TimelineRecord>): Promise<void> {
+  return inRecordTurn(async () => {
+    const current = await latestRecord($)
+    if (current === null) return
+    const next = await change(current)
+    if (next !== current && (await replaceRecord($, current, next))) await persist($, next)
+  })
 }
 
 /** Removes a file with `rm`; on Windows, where that was never checked, the file is left. */

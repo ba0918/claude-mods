@@ -6,10 +6,10 @@ import { parse } from '../model/stored'
 import type { StoredFile } from '../model/stored'
 import { measureAll } from '../model/tasks'
 import { toolSpecs } from '../model/specs'
-import { changeActivity, changeBinding, changeReceipts, getBinding, getRecord, idleActivity, PANE_ID, setRecord, setStorageNoticePending } from '../state'
+import { changeActivity, changeBinding, changeReceipts, getBinding, idleActivity, latestRecord, PANE_ID, setRecord, setStorageNoticePending } from '../state'
 import { dictionary } from '../view/look'
 import { refreshOthers } from './others'
-import { changeRecord, deleteOldFiles, fileName, persist, sessionsDir } from './storage'
+import { changeRecord, deleteOldFiles, fileName, inRecordTurn, persist, sessionsDir } from './storage'
 import type { TimelineBinding, TimelineRecord } from '../../types'
 
 /** What this module environment has already set up; a reload starts afresh. */
@@ -40,10 +40,12 @@ async function register($: EngineInterface, settings: Settings): Promise<void> {
 }
 
 async function heartbeat($: EngineInterface): Promise<void> {
-  const binding = await getBinding($)
-  const record = await getRecord($)
-  if (binding === null || record === null || !binding.hasFile || record.isEnded) return
-  await persist($, record)
+  await inRecordTurn(async () => {
+    const binding = await getBinding($)
+    const record = await latestRecord($)
+    if (binding === null || record === null || !binding.hasFile || record.isEnded) return
+    await persist($, record)
+  })
 }
 
 function arm($: EngineInterface): void {
@@ -102,7 +104,11 @@ async function loadSession($: EngineInterface, sessionId: string, settings: Sett
   await setRecord($, record)
   await changeBinding($, () => binding)
   if (isUnavailable) await setStorageNoticePending($, true)
-  if (stored !== undefined) await persist($, record)
+  if (stored !== undefined)
+    await inRecordTurn(async () => {
+      const current = await latestRecord($)
+      if (current !== null) await persist($, current)
+    })
   if (dir !== undefined) await deleteOldFiles($, dir, sessionId).catch(() => undefined)
   await refreshOthers($).catch(() => undefined)
   if (record.trees.length > 0 && settings.openPaneAutomatically) await openPane($).catch(() => undefined)

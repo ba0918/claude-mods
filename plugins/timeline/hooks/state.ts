@@ -45,6 +45,25 @@ export async function setRecord($: EngineInterface, value: TimelineRecord | null
   await update($, recordAtom, () => value)
 }
 
+/**
+ * The record as it stands now. Every read of one dispatch sees the moment of
+ * its first read, so a value another dispatch wrote since is read through
+ * `update`, which reads again when its write misses that version.
+ */
+export async function latestRecord($: EngineInterface): Promise<TimelineRecord | null> {
+  return update($, recordAtom, value => value)
+}
+
+/** The activity as it stands now, read as `latestRecord` reads. */
+export async function latestActivity($: EngineInterface): Promise<TimelineActivity> {
+  return update($, activityAtom, value => value)
+}
+
+/** The receipts as they stand now, read as `latestRecord` reads. */
+export async function latestReceipts($: EngineInterface): Promise<readonly TimelineReceipt[]> {
+  return update($, receiptsAtom, value => value)
+}
+
 /** Applies a change to the record as it stands when written, so concurrent changes are not lost. */
 export async function changeRecordValue($: EngineInterface, change: (value: TimelineRecord) => TimelineRecord): Promise<TimelineRecord | null> {
   return update($, recordAtom, value => (value === null ? null : change(value)))

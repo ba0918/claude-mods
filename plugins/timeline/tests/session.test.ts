@@ -202,6 +202,67 @@ describe('storage', () => {
   })
 })
 
+/** Lets the hooks' pending engine calls run: real time passes, the mocked clock does not. */
+async function settle(): Promise<void> {
+  const { setTimeout } = globalThis as unknown as { setTimeout: (run: () => void, ms: number) => unknown }
+  for (let i = 0; i < 20; i++) await new Promise<void>(resolve => setTimeout(resolve, 5))
+}
+
+function storedIds(world: World): string[] {
+  return fileOf(world, 'session-a')?.parsed?.trees[0]?.tasks.map(task => task.id) ?? []
+}
+
+async function readIds($: Engine): Promise<string[]> {
+  return (await readTree($)).result?.tree?.tasks.map(task => task.id) ?? []
+}
+
+describe('overlapping writes', () => {
+  test('two overlapping tasks calls, the first one written last, both stay in the tree and the file', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await startTree($)
+    const hold = world.holdNextWrite('/session-a.json')
+    const first = call($, 'mcp__timeline__tasks', { tasks: [{ id: 'a', title: 'A' }] })
+    const second = call($, 'mcp__timeline__tasks', { tasks: [{ id: 'b', title: 'B' }] })
+    await settle()
+    hold.release(false)
+    expect((await first).deny).toBeUndefined()
+    expect((await second).deny).toBeUndefined()
+    expect((await readIds($)).sort()).toEqual(['a', 'b'])
+    expect(storedIds(world).sort()).toEqual(['a', 'b'])
+  })
+
+  test('a failed write does not take back an overlapping call that succeeded', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await startTree($)
+    const hold = world.holdNextWrite('/session-a.json')
+    const first = call($, 'mcp__timeline__tasks', { tasks: [{ id: 'a', title: 'A' }] })
+    const second = call($, 'mcp__timeline__tasks', { tasks: [{ id: 'b', title: 'B' }] })
+    await settle()
+    hold.release(true)
+    expect((await first).deny).toBeDefined()
+    expect((await second).deny).toBeUndefined()
+    expect(await readIds($)).toEqual(['b'])
+    expect(storedIds(world)).toEqual(['b'])
+  })
+
+  test('the 60-second write overlapping a tasks call does not drop the task from the file', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await startTree($)
+    const hold = world.holdNextWrite('/session-a.json')
+    await world.clock.advance(60_000)
+    await settle()
+    const ran = call($, 'mcp__timeline__tasks', { tasks: [{ id: 'a', title: 'A' }] })
+    await settle()
+    hold.release(false)
+    expect((await ran).deny).toBeUndefined()
+    await settle()
+    expect(storedIds(world)).toEqual(['a'])
+  })
+})
+
 describe('opening the pane', () => {
   test('creating the first tree opens the pane once with the setting on', async ($, on) => {
     const world = installWorld(on)
