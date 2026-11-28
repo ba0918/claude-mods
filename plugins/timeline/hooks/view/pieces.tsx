@@ -2,7 +2,7 @@
 import type { Elements, RenderChildren } from 'claude-code'
 
 import type { Parts } from '../model/tasks'
-import { alignRight } from './cells'
+import { alignRight, cellWidth } from './cells'
 import { barCells } from './look'
 import type { Look } from './look'
 
@@ -77,6 +77,32 @@ export function tableRow(ui: Table, width: number, left: RenderChildren, right?:
     <Box width={width} justifyContent="space-between">
       {left}
       {right}
+    </Box>
+  )
+}
+
+/** A section heading: a rule across `width` cells with the label in it, and the number at its right when given. */
+export function heading(ui: Table, label: string, width: number, right?: { text: string; color?: string }) {
+  const { Box, Text } = ui
+  const lead = '── '
+  const tail = right === undefined ? '' : ` ${right.text} ──`
+  const fill = Math.max(1, width - cellWidth(`${lead}${label} `) - cellWidth(tail))
+  return (
+    <Box width={width} marginTop={1}>
+      <Text wrap="truncate-end">
+        <Text dimColor>{lead}</Text>
+        <Text bold>{label}</Text>
+        <Text dimColor> {'─'.repeat(fill)}</Text>
+        {right !== undefined && (
+          <Text>
+            <Text color={right.color} dimColor={right.color === undefined}>
+              {' '}
+              {right.text}
+            </Text>
+            <Text dimColor> ──</Text>
+          </Text>
+        )}
+      </Text>
     </Box>
   )
 }

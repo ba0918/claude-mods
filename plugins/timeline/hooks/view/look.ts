@@ -58,6 +58,8 @@ export type Dictionary = {
   note: string
   details: string
   history: string
+  /** The tree list's heading. */
+  trees: string
   noSessions: string
   noTree: string
   /** The /timeline command's description in the command list. */
@@ -98,6 +100,7 @@ const en: Dictionary = {
   note: 'Note',
   details: 'Details',
   history: 'History',
+  trees: 'Trees',
   noSessions: 'No live session has a tree.',
   noTree: 'No task tree in this session yet.',
   commandDescription: "Open the timeline pane: this session's task tree and every live session.",
@@ -128,6 +131,7 @@ const ja: Dictionary = {
   note: 'メモ',
   details: '詳細',
   history: '履歴',
+  trees: 'ツリー',
   noSessions: 'ツリーのある稼働中のセッションはありません。',
   noTree: 'このセッションにはまだタスクツリーがありません。',
   commandDescription: 'timeline ペインを開く: このセッションのタスクツリーと、稼働中の全セッション',

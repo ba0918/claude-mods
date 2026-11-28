@@ -8,13 +8,16 @@ import type { Dictionary } from './look'
 import { activeLook, newIcon, percent, sessionIcons, taskIcons } from './look'
 import { doneText, trailOf, treeView, valueText } from './derive'
 import type { TreeView } from './derive'
-import { alignRight, cellWidth, cutToCells, roomLeft } from './cells'
-import { PERCENT_CELLS, SMALL_BAR_CELLS, icon, progressBar, smallBar, tableRow } from './pieces'
+import { GAP, alignRight, cellWidth, cutToCells, roomLeft } from './cells'
+import { PERCENT_CELLS, SMALL_BAR_CELLS, heading, icon, progressBar, smallBar, tableRow } from './pieces'
+import { treeList } from './trees'
 import type { Table } from './pieces'
 
 /** What a press in the pane asks for; the hook turns each into a view change. */
 export type PaneActions = {
   showTree: (treeId: string) => void
+  openTrees: () => void
+  closeTrees: () => void
   openPlan: () => void
   toggleGroup: (treeId: string, taskId: string, isOpen: boolean) => void
   openDetails: (taskId: string) => void
@@ -29,6 +32,8 @@ export type ThisSessionInput = {
   /** The state of the session the tree belongs to, for the badge. */
   state: SessionState
   lastPromptAt: number | null
+  /** Whether the tree list is open; drawn only while the session has more than one tree. */
+  isTreeListOpen: boolean
   isPlanOpen: boolean
   groups: Readonly<Record<string, boolean>>
   details: string | null
@@ -47,32 +52,6 @@ const TRAIL_SHOWN = 100
 function clock(at: number): string {
   const date = new Date(at)
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
-}
-
-/** A section heading: a rule across `width` cells with the label in it, and the number at its right when given. */
-function heading(ui: Table, label: string, width: number, right?: { text: string; color?: string }) {
-  const { Box, Text } = ui
-  const lead = '── '
-  const tail = right === undefined ? '' : ` ${right.text} ──`
-  const fill = Math.max(1, width - cellWidth(`${lead}${label} `) - cellWidth(tail))
-  return (
-    <Box width={width} marginTop={1}>
-      <Text wrap="truncate-end">
-        <Text dimColor>{lead}</Text>
-        <Text bold>{label}</Text>
-        <Text dimColor> {'─'.repeat(fill)}</Text>
-        {right !== undefined && (
-          <Text>
-            <Text color={right.color} dimColor={right.color === undefined}>
-              {' '}
-              {right.text}
-            </Text>
-            <Text dimColor> ──</Text>
-          </Text>
-        )}
-      </Text>
-    </Box>
-  )
 }
 
 /** The Now section: each active leaf, then each blocked one, as a title row and the note under it. */
@@ -286,10 +265,13 @@ function countsRow(ui: Table, view: TreeView, words: Dictionary) {
   )
 }
 
-/** The state badge with the time since the tree was created; the list of trees; the title. */
+/** The state badge; at its right, with more than one tree, which one is drawn and how many (pressed: the tree list), then the time since the tree was created; the title. */
 function header(ui: Table, view: TreeView, input: ThisSessionInput, actions: PaneActions) {
   const { Box, Button, Text } = ui
   const look = sessionIcons[input.state]
+  const elapsed = <Text dimColor>{input.words.elapsed(input.now - view.tree.createdAt)}</Text>
+  // The count is the drawn tree's place in the order the trees were created.
+  const count = `${input.trees.findIndex(tree => tree.id === view.tree.id) + 1}/${input.trees.length}`
   return [
     tableRow(
       ui,
@@ -297,19 +279,17 @@ function header(ui: Table, view: TreeView, input: ThisSessionInput, actions: Pan
       <Text inverse bold color={look.color}>
         {` ${look.icon} ${input.words.sessionState[input.state]} `}
       </Text>,
-      <Text dimColor>{input.words.elapsed(input.now - view.tree.createdAt)}</Text>,
-    ),
-    input.trees.length > 1 ? (
-      <Box width={input.columns} flexWrap="wrap" gap={1}>
-        {input.trees.map(tree => (
-          <Button key={`${input.keyPrefix}tree:${tree.id}`} plain onPress={() => actions.showTree(tree.id)}>
-            <Text bold={tree.id === view.tree.id} dimColor={tree.id !== view.tree.id}>
-              {tree.title}
-            </Text>
+      input.trees.length > 1 ? (
+        <Box gap={GAP}>
+          <Button key={`${input.keyPrefix}trees`} plain onPress={() => actions.openTrees()}>
+            <Text>{count}</Text>
           </Button>
-        ))}
-      </Box>
-    ) : null,
+          {elapsed}
+        </Box>
+      ) : (
+        elapsed
+      ),
+    ),
     <Text bold wrap="truncate-end">
       {cutToCells(view.tree.title, input.columns)}
     </Text>,
@@ -371,6 +351,8 @@ export function thisSession(ui: Table, input: ThisSessionInput, actions: PaneAct
   const { Text } = ui
   const tree = input.shown
   if (tree === undefined) return []
+  if (input.isTreeListOpen && input.trees.length > 1)
+    return treeList(ui, { trees: input.trees, lastPromptAt: input.lastPromptAt, now: input.now, columns: input.columns, words: input.words, keyPrefix: input.keyPrefix }, actions)
   if (input.details !== null) return detailsView(ui, tree, input.details, input, actions)
   const view = treeView(tree, input.lastPromptAt)
   const top = [

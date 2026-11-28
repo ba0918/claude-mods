@@ -173,17 +173,19 @@ export const register: Register = (on, options) => {
     const session = await sessionView($, settings)
     if (session.kind === 'none') return next(e)
     const view = await getView($)
-    const frame = session.kind === 'ok' && view.tab === 'this' && view.details === null ? await getMotion($) : null
+    const frame = session.kind === 'ok' && view.tab === 'this' && view.details === null && !view.isTreeListOpen ? await getMotion($) : null
     const actions: PanelActions = {
-      showTree: treeId => void changeView($, value => ({ ...value, viewedTree: treeId, details: null })),
+      showTree: treeId => void changeView($, value => ({ ...value, viewedTree: treeId, isTreeListOpen: false, details: null })),
+      openTrees: () => void changeView($, value => ({ ...value, isTreeListOpen: true, details: null })),
+      closeTrees: () => void changeView($, value => ({ ...value, isTreeListOpen: false })),
       openPlan: () => void changeView($, value => ({ ...value, isPlanOpen: true })),
       toggleGroup: (treeId, taskId, isOpen) =>
         void changeView($, value => ({ ...value, groups: { ...value.groups, [treeId]: { ...value.groups[treeId], [taskId]: isOpen } } })),
       openDetails: taskId => void changeView($, value => ({ ...value, details: taskId })),
       closeDetails: () => void changeView($, value => ({ ...value, details: null })),
-      showTab: tab => void changeView($, value => ({ ...value, tab, details: null, viewedSession: null })),
-      openSession: sessionId => void changeView($, value => ({ ...value, viewedSession: sessionId, details: null })),
-      closeSession: () => void changeView($, value => ({ ...value, viewedSession: null, details: null })),
+      showTab: tab => void changeView($, value => ({ ...value, tab, isTreeListOpen: false, details: null, viewedSession: null })),
+      openSession: sessionId => void changeView($, value => ({ ...value, viewedSession: sessionId, isTreeListOpen: false, details: null })),
+      closeSession: () => void changeView($, value => ({ ...value, viewedSession: null, isTreeListOpen: false, details: null })),
     }
     return paneTree(
       $.ui.resolve(e),

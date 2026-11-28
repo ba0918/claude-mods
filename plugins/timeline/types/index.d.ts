@@ -83,14 +83,16 @@ export type TimelineActivity = {
 export type TimelineOtherSession = TimelineRecord & { lastWriteAt: number }
 
 /**
- * What the pane shows, changed only by the person's presses: the tab, the
- * tree shown (null: the selected one), whether the plan is open, groups
- * opened or closed by hand (by tree, then task), and the task whose details
- * are open.
+ * What the pane shows, changed by the person's presses: the tab, the tree
+ * shown (null: the selected one), whether the tree list is open, whether the
+ * plan is open, groups opened or closed by hand (by tree, then task), and the
+ * task whose details are open. The model selecting or starting a tree sets the
+ * tree shown back to the selected one and closes the tree list.
  */
 export type TimelineView = {
   tab: 'this' | 'all'
   viewedTree: string | null
+  isTreeListOpen: boolean
   isPlanOpen: boolean
   groups: Readonly<Record<string, Readonly<Record<string, boolean>>>>
   details: string | null

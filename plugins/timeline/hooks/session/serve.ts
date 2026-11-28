@@ -6,7 +6,7 @@ import type { ToolName } from '../model/specs'
 import { serialize } from '../model/stored'
 import { runPull, runRead, runTasks, runTree } from '../model/tools'
 import type { SessionModel, ToolOutcome } from '../model/tools'
-import { changeActivity, changeReceipts, getRecord, latestReceipts, latestRecord } from '../state'
+import { changeActivity, changeReceipts, changeView, getRecord, latestReceipts, latestRecord } from '../state'
 import { bind, openPane } from './bind'
 import { inRecordTurn, persist, replaceRecord } from './storage'
 import type { TimelineRecord } from '../../types'
@@ -81,5 +81,10 @@ async function applyWrite(
   if (!(await replaceRecord($, record, next))) return refused(STORAGE_UNAVAILABLE)
   await changeReceipts($, list => [...list, { id: e.tool_use_id, text: outcome.text }].slice(-RECEIPTS))
   if (name === 'tasks') await changeActivity($, activity => ({ ...activity, requestsSinceUpdate: 0 }))
+  // The model selected or started a tree: the pane shows the selected tree again.
+  if (name === 'tree' || next.selected !== record.selected)
+    await changeView($, view =>
+      view.viewedTree === null && !view.isTreeListOpen ? view : { ...view, viewedTree: null, isTreeListOpen: false, details: view.viewedTree === null ? view.details : null },
+    )
   return { reply: { result: outcome.text }, isFirstTree: record.trees.length === 0 && next.trees.length > 0 }
 }
