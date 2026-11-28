@@ -25,10 +25,13 @@ Answer `y` to add the marketplace, then choose a scope.
 - **The pane** (`/timeline`): whether the session is running or waiting for your input or a
   permission answer, the tree's purpose and progress, the active and blocked tasks with their
   notes, the trail of what happened (tasks started, finished, blocked, progress made, tasks
-  added) newest first, and the plan. Press a task or a trail entry to read its details. The All
-  sessions tab lists every live session that has a tree; press one to read its tree.
-- **A card** under each task update in the conversation: what changed and the progress before
-  and after.
+  added) newest first, and the plan. Press a task or a trail entry to read its details. When the
+  session has several trees, the state row shows which one is drawn and how many there are, such
+  as `2/3`; press it to open the list of trees and choose one to show. Choosing a tree changes
+  only what the pane shows, not the tree the model works on. The All sessions tab lists every
+  live session that has a tree; press one to read its tree.
+- **A card** in place of the tool row of each task update in the conversation: what changed and
+  the progress before and after.
 
 While the model is working on a turn, the icon of each active task turns and a bright cell
 moves along the progress bar, in the bar and in the pane; they stop when the turn ends.
