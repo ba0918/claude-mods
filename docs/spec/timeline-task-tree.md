@@ -94,7 +94,7 @@ Effects:
 
 Success: a batch whose second patch is invalid leaves the first patch unapplied and returns an
 error that names the task and the rule.
-Counter-example: marking a task `blocked` with an empty note; the trail would show a blocked task
+Counter-example: marking a task `blocked` with an empty note; the pane would show a blocked task
 with no reason.
 
 ### Progress and derived status
@@ -122,7 +122,7 @@ through `subtree`.
 
 Success: after two updates to a leaf, the leaf has two more revisions, in time order, each with
 the note given in that update.
-Counter-example: storing only the latest note, which leaves the [trail](../../CONTEXT.md) empty.
+Counter-example: storing only the latest note, which leaves a task's history without the reasons for its changes.
 
 ## Tools
 
@@ -336,8 +336,9 @@ computations as pure functions, the tools and hooks through the test kit.
   collide.
 - Requiring the task-text language from a setting: tasks would be written in a language other
   than the conversation's.
-- Including timed reports in this piece of work, or never building them: the trail with notes is
-  tried first.
+- Including timed reports in this piece of work, or never building them: the trail with notes
+  was tried first. The trail has since left the pane's main view
+  ([display, Rejected](timeline-display.md#rejected)); reports are still to be designed.
 - Attaching nothing beside the prompt in a session with no tree, and leaving the start of a
   tree to the standing instructions: once a session's earlier turns show work done without the
   timeline, the model keeps working that way. Measured with Claude Opus 5.5 on a follow-up

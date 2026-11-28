@@ -16,7 +16,7 @@ the session list is in [timeline: sessions](timeline-sessions.md). Terms are in 
 | Task blocked | `!` | `warning`, bold |
 | Task paused | `‖` | `inactive` |
 | Task retired | `×` | dimmed |
-| New change | `●`, and `▌` at the left of a trail entry | `claude` |
+| New change | `●`, and `▌` at the left of a row under Recent | `claude` |
 | Session awaiting permission | `?` | `warning`, bold |
 | Session awaiting input | `❯` | `suggestion` |
 | Session running | `▶` | `suggestion` |
@@ -37,9 +37,12 @@ the session list is in [timeline: sessions](timeline-sessions.md). Terms are in 
 | Blocked | `blocked` | `待ち` |
 | Paused | `paused` | `一時停止` |
 | Retired | `retired` | `取りやめ` |
-| Now | `Now` | `いま` |
-| Trail | `Trail` | `経緯` |
-| Plan | `Plan` | `計画` |
+| Tasks | `Tasks` | `タスク` |
+| Recent | `Recent` | `最近の変更` |
+| Tasks done (in the overview, after `n/m`) | `tasks done` | `タスク完了` |
+| Now (the note of a task neither done nor blocked) | `Now` | `いまの状況` |
+| Result (the note of a done task) | `Result` | `結果` |
+| Blocked on (the note of a blocked task) | `Blocked on` | `待っている理由` |
 | New | `new` | `新着` |
 | This session | `This session` | `このセッション` |
 | All sessions | `All sessions` | `全セッション` |
@@ -48,12 +51,13 @@ the session list is in [timeline: sessions](timeline-sessions.md). Terms are in 
 | Awaiting input | `awaiting input` | `入力待ち` |
 | Awaiting permission | `awaiting permission` | `許可待ち` |
 | Every task done | `all done` | `全タスク完了` |
-| Tasks added | `tasks added` | `件のタスクを追加` |
-| Started (a trail entry for a task that became active) | `started` | `開始` |
+| Started (a pending task became active) | `started` | `開始` |
+| Resumed (any other task became active) | `resumed` | `再開` |
+| Note (a revision that changed only the note) | `note` | `メモの更新` |
 | Trees | `Trees` | `ツリー` |
 
-Success: with the language set to `ja`, the pane's section headings read `いま`, `経緯`, `計画`;
-with `en`, `Now`, `Trail`, `Plan`.
+Success: with the language set to `ja`, the pane's section headings read `タスク`, `最近の変更`;
+with `en`, `Tasks`, `Recent`.
 Counter-example: telling active from pending by a half-filled and an empty circle, which could
 not be told apart at terminal size.
 
@@ -90,14 +94,16 @@ the row is laid out in columns, so that a section reads as a table:
 - A line that belongs to the row above it (a note under a title) starts at the cell where that
   row's title starts.
 
-Success: in a trail with titles of different lengths, one of them longer than the row, every
+Success: under Recent, with titles of different lengths, one of them longer than the row, every
 change text ends at the same cell and the long title ends with `…`.
 Counter-example: the value drawn directly after its title, so the column is ragged and has to be
 searched for on every row.
 
-Where a row shows a task's value at its right, in the bar, the Now section, the plan and the
-card alike: a task that is done, blocked or paused shows its status label; any other task shows
-its `done` figures (`n/m`) when they are not `[0, 1]`, and nothing otherwise.
+Where a row shows a task's value at its right, in the bar and the card alike: a task that is
+done, blocked or paused shows its status label; any other task shows its `done` figures (`n/m`)
+when they are not `[0, 1]`, and nothing otherwise. The pane's Tasks section and task details
+write the status label on every leaf, as [the pane](timeline-display.md#this-session-docked)
+states.
 
 ## New changes
 
@@ -112,7 +118,7 @@ Counter-example: marking by whether the pane was open, which the mod cannot know
 
 While a turn of the main conversation is in progress, and the setting to animate is on:
 
-- the icon of every active leaf, in the bar, the Now section and the plan, is replaced by the
+- the icon of every active leaf, in the bar and the Tasks section, is replaced by the
   working icon, which steps through its frames;
 - one brighter cell travels along the active share of the tree's progress bar, in the bar
   above the prompt and in the pane. The small bars of groups and of the session list are still.

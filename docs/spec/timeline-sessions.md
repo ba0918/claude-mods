@@ -89,7 +89,7 @@ Counter-example: listing ended sessions; resuming an old session already has `/r
   use.
 - The list showing sessions updated in the last 24 hours, or all: the list is for what is live
   now.
-- A list row that does nothing when pressed: the trail of another session should be readable
+- A list row that does nothing when pressed: the tasks of another session should be readable
   without switching windows.
 - Two session states and ordering by update time: a session stopped at a permission dialog
   would not stand out.
