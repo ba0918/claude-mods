@@ -1,7 +1,8 @@
 // The row above the prompt.
 import type { Dictionary } from './look'
 import { newIcon, percent, sessionIcons, taskIcons } from './look'
-import { doneText } from './derive'
+import { valueText } from './derive'
+import { cellWidth, cutSegments, roomLeft } from './cells'
 import type { TreeView } from './derive'
 import { icon, progressBar } from './pieces'
 import type { Table } from './pieces'
@@ -13,64 +14,69 @@ export type BarInput = {
   words: Dictionary
 }
 
+const GAP_TEXT = '   '
+
 export function barRow(ui: Table, { view, others, columns, words }: BarInput) {
   const { Box, Text } = ui
   const leaf = view.active[0]
-  const done = leaf === undefined ? undefined : doneText(leaf)
   const barWidth = Math.max(10, Math.min(24, columns - 76))
-  const gap = <Text>{'   '}</Text>
-  const hasOthers = others.awaitingPermission > 0 || others.awaitingInput > 0
+  const figure = ` ${percent(view.progress, view.isDone)}`
+  // The right side as text first, to know its width: it is never cut.
+  const parts = {
+    isNew: view.newCount > 0 ? `${newIcon.icon} ${words.isNew} ${view.newCount}${GAP_TEXT}` : '',
+    blocked: view.blocked.length > 0 ? `${taskIcons.blocked.icon} ${words.status.blocked} ${view.blocked.length}${GAP_TEXT}` : '',
+    others:
+      others.awaitingPermission > 0 || others.awaitingInput > 0
+        ? {
+            label: `${words.others}: `,
+            permission: others.awaitingPermission > 0 ? `${sessionIcons['awaiting-permission'].icon} ${others.awaitingPermission}` : '',
+            between: others.awaitingPermission > 0 && others.awaitingInput > 0 ? '  ' : '',
+            input: others.awaitingInput > 0 ? `${sessionIcons['awaiting-input'].icon} ${others.awaitingInput}` : '',
+          }
+        : undefined,
+  }
+  const othersText = parts.others === undefined ? '' : `${parts.others.label}${parts.others.permission}${parts.others.between}${parts.others.input}${GAP_TEXT}`
+  const rightWidth = cellWidth(parts.isNew + parts.blocked + othersText) + barWidth + cellWidth(figure)
+  const value = leaf === undefined ? undefined : valueText(leaf, words.status)
+  const more = view.active.length - 1
+  const look = leaf === undefined ? taskIcons[view.status] : taskIcons.active
+  const [title = '', done = '', rest = '', treeTitle = ''] = cutSegments(
+    leaf === undefined
+      ? [view.tree.title]
+      : [leaf.title, value === undefined ? '' : ` ${value}`, more > 0 ? `${GAP_TEXT}${words.more(more)}` : '', `${GAP_TEXT}${view.tree.title}`],
+    roomLeft(columns, cellWidth(`${look.icon} `), rightWidth),
+  )
   return (
     <Box width={columns} justifyContent="space-between">
       <Text wrap="truncate-end">
-        {leaf === undefined ? (
-          <Text>
-            {icon(ui, taskIcons[view.status])} <Text bold>{view.tree.title}</Text>
-          </Text>
-        ) : (
-          <Text>
-            {icon(ui, taskIcons.active)} <Text bold>{leaf.title}</Text>
-            {done !== undefined && <Text color="suggestion"> {done}</Text>}
-            <Text dimColor>{'   '}{view.tree.title}</Text>
-          </Text>
-        )}
+        {icon(ui, look)}{' '}
+        <Text bold>{title}</Text>
+        {done !== '' && <Text color="suggestion">{done}</Text>}
+        {rest !== '' && <Text dimColor>{rest}</Text>}
+        {treeTitle !== '' && <Text dimColor>{treeTitle}</Text>}
       </Text>
       <Text>
-        {view.newCount > 0 && (
-          <Text>
-            <Text color={newIcon.color}>
-              {newIcon.icon} {words.isNew} {view.newCount}
-            </Text>
-            {gap}
+        {parts.isNew !== '' && <Text color={newIcon.color}>{parts.isNew}</Text>}
+        {parts.blocked !== '' && (
+          <Text color="warning" bold>
+            {parts.blocked}
           </Text>
         )}
-        {view.blocked.length > 0 && (
+        {parts.others !== undefined && (
           <Text>
-            <Text color="warning" bold>
-              {taskIcons.blocked.icon} {words.status.blocked} {view.blocked.length}
-            </Text>
-            {gap}
-          </Text>
-        )}
-        {hasOthers && (
-          <Text>
-            <Text dimColor>{words.others}: </Text>
-            {others.awaitingPermission > 0 && (
+            <Text dimColor>{parts.others.label}</Text>
+            {parts.others.permission !== '' && (
               <Text color={sessionIcons['awaiting-permission'].color} bold>
-                {sessionIcons['awaiting-permission'].icon} {others.awaitingPermission}
+                {parts.others.permission}
               </Text>
             )}
-            {others.awaitingPermission > 0 && others.awaitingInput > 0 && <Text>{'  '}</Text>}
-            {others.awaitingInput > 0 && (
-              <Text color={sessionIcons['awaiting-input'].color}>
-                {sessionIcons['awaiting-input'].icon} {others.awaitingInput}
-              </Text>
-            )}
-            {gap}
+            {parts.others.between}
+            {parts.others.input !== '' && <Text color={sessionIcons['awaiting-input'].color}>{parts.others.input}</Text>}
+            {GAP_TEXT}
           </Text>
         )}
         {progressBar(ui, view.parts, barWidth)}
-        <Text bold> {percent(view.progress, view.isDone)}</Text>
+        <Text bold>{figure}</Text>
       </Text>
     </Box>
   )

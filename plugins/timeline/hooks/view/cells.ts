@@ -62,6 +62,31 @@ export function cutToCells(text: string, width: number): string {
   return `${kept}…`
 }
 
+/**
+ * Parts of one line cut to at most `width` cells as one text: the part where
+ * the width ends is cut with `…`, and every part after it is empty.
+ */
+export function cutSegments(parts: readonly string[], width: number): string[] {
+  if (cellWidth(parts.join('')) <= width) return [...parts]
+  let room = Math.max(0, width - 1)
+  let isCut = false
+  return parts.map(part => {
+    if (isCut) return ''
+    if (cellWidth(part) <= room) {
+      room -= cellWidth(part)
+      return part
+    }
+    isCut = true
+    let kept = ''
+    for (const char of part) {
+      if (charWidth(char) > room) break
+      kept += char
+      room -= charWidth(char)
+    }
+    return `${kept}…`
+  })
+}
+
 /** The text right-aligned in a column of `width` cells: spaces before it, none after. */
 export function alignRight(text: string, width: number): string {
   return ' '.repeat(Math.max(0, width - cellWidth(text))) + text

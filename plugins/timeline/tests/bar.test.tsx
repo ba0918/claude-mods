@@ -2,7 +2,9 @@ import { describe, expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import { serialize } from '../hooks/model/stored'
 import type { StoredFile } from '../hooks/model/stored'
-import { textOf } from './drawing'
+import { cellWidth } from '../hooks/view/cells'
+import { dictionary } from '../hooks/view/look'
+import { expectTableRow, partsOf, textOf } from './drawing'
 import { CONFIG_DIR, PROJECT_DIR, installWorld } from './world'
 import type { World } from './world'
 import { sessionFile } from '../hooks/model/places'
@@ -90,6 +92,42 @@ describe('bar', () => {
       expect(text).toContain('1/3')
       expect(text).toContain('Auth overhaul')
       expect(text).toMatch(/16%$/)
+    }
+  })
+
+  test('with more leaves active, the left part says how many more, with no · between its parts', async ($, on) => {
+    installWorld(on)
+    await start($)
+    await withTree($)
+    await call($, 'mcp__timeline__tasks', {
+      tasks: [
+        { id: 'retry', status: 'active', note: 'Begun' },
+        { id: 'key', status: 'active', note: 'Begun' },
+        { id: 'docs', title: 'Write docs', status: 'active' },
+      ],
+    })
+    for (const surface of SURFACES) {
+      const text = await barText($, surface)
+      const more = text.indexOf(dictionary('en').more(2))
+      expect(more).toBeGreaterThan(text.indexOf('Retry on expiry'))
+      expect(text.indexOf('Auth overhaul')).toBeGreaterThan(more)
+      expect(text).not.toContain('·')
+    }
+  })
+
+  test('on a narrow row the left part is cut with an ellipsis and the right part is kept whole', async ($, on) => {
+    installWorld(on)
+    await start($)
+    await call($, 'mcp__timeline__tree', { action: 'start', title: 'トークンの有効期限が切れたときに利用者がログアウトされないようにする', description: 'Stop logouts.' })
+    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'retry', title: 'Retry on expiry with a backoff that doubles each time', done: [1, 3] }, { id: 'key', title: 'Issue key' }] })
+    for (const surface of SURFACES) {
+      const ui = await $.ui.mount({ plugin: 'timeline', surface, component: 'AbovePrompt', props: { ...BAR_PROPS, bodyColumns: 80 } })
+      const row = partsOf(await ui.drawn())
+      expectTableRow(row, 80)
+      expect(row.left.endsWith('…')).toBe(true)
+      expect(row.right).toMatch(/[━─]{10} +16%$/)
+      expect(cellWidth(row.left) + cellWidth(row.right)).toBeLessThan(80)
+      await ui.unmount()
     }
   })
 
