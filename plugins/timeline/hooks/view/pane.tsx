@@ -101,8 +101,71 @@ function changeText(revision: Revision, previous: Revision | undefined, words: D
   return `${previous.done[0]}/${previous.done[1]} → ${revision.done[0]}/${revision.done[1]}`
 }
 
-function trailSection(ui: Table, input: ThisSessionInput, tree: Tree, actions: PaneActions) {
+/** One revision as a table row, laid out alike in the trail and in task details. */
+type RevisionRowInput = {
+  columns: number
+  revision: Revision
+  /** What happened, drawn at the right in `changeWidth` cells; empty, nothing is drawn there. */
+  change: string
+  changeWidth: number
+  isDim: boolean
+  isBold: boolean
+  /** The one cell in front of the row and its note; absent, the row starts at the time. */
+  mark?: () => RenderChildren
+  /** What a press asks for; absent, the row is not pressable. */
+  press?: { key: string; onPress: () => void }
+}
+
+/** The time, the icon of the status after the change, the title, and the change at the right; the note on the line under it, from the cell the title starts at. */
+function revisionRow(ui: Table, row: RevisionRowInput) {
   const { Box, Button, Text } = ui
+  const { revision, isDim } = row
+  const time = `${clock(revision.at)} `
+  const look = taskIcons[revision.status]
+  const lead = row.mark === undefined ? 0 : 1
+  const indent = lead + cellWidth(`${time}${look.icon} `)
+  const parts = [
+    row.mark?.(),
+    <Text dimColor>{time}</Text>,
+    isDim ? <Text dimColor>{look.icon}</Text> : icon(ui, look),
+    ' ',
+    <Text bold={row.isBold && !isDim} dimColor={isDim}>
+      {cutToCells(revision.title, roomLeft(row.columns, indent, row.changeWidth))}
+    </Text>,
+  ]
+  return (
+    <Box flexDirection="column" width={row.columns}>
+      {tableRow(
+        ui,
+        row.columns,
+        row.press === undefined ? (
+          <Text wrap="truncate-end">{parts}</Text>
+        ) : (
+          <Button key={row.press.key} plain onPress={row.press.onPress}>
+            {parts}
+          </Button>
+        ),
+        row.change !== '' && (
+          <Text color={isDim ? undefined : look.color} dimColor={isDim || look.color === undefined}>
+            {alignRight(row.change, row.changeWidth)}
+          </Text>
+        ),
+      )}
+      {revision.note !== '' && (
+        <Text wrap="truncate-end">
+          {row.mark?.()}
+          <Text dimColor>
+            {' '.repeat(indent - lead)}
+            {cutToCells(revision.note, row.columns - indent)}
+          </Text>
+        </Text>
+      )}
+    </Box>
+  )
+}
+
+function trailSection(ui: Table, input: ThisSessionInput, tree: Tree, actions: PaneActions) {
+  const { Text } = ui
   const entries = trailOf(tree, input.lastPromptAt)
   if (entries.length === 0) return null
   const fresh = entries.filter(entry => entry.isNew).length
@@ -114,50 +177,24 @@ function trailSection(ui: Table, input: ThisSessionInput, tree: Tree, actions: P
   return [
     heading(ui, input.words.trail, input.columns, fresh > 0 ? { text: `${input.words.isNew} ${fresh}`, color: newIcon.color } : undefined),
     ...shown.map(entry => {
-      const at = entry.kind === 'change' ? entry.revision.at : entry.at
-      const time = `${clock(at)} `
       if (entry.kind === 'added')
         return (
           <Text wrap="truncate-end">
             {markOf(entry.isNew)}
-            <Text dimColor>{cutToCells(`${time} + ${input.words.tasksAdded(entry.count)}`, input.columns - 1)}</Text>
+            <Text dimColor>{cutToCells(`${clock(entry.at)}  + ${input.words.tasksAdded(entry.count)}`, input.columns - 1)}</Text>
           </Text>
         )
       const { task, revision, isNew, isLatest, index } = entry
-      const change = changeOf(entry)
-      const look = taskIcons[revision.status]
-      const indent = cellWidth(`▌${time}${look.icon} `)
-      const isDim = !isLatest
-      return (
-        <Box flexDirection="column" width={input.columns}>
-          {tableRow(
-            ui,
-            input.columns,
-            <Button key={`${input.keyPrefix}trail:${task.id}:${index}`} plain onPress={() => actions.openDetails(task.id)}>
-              {markOf(isNew)}
-              <Text dimColor>{time}</Text>
-              {isDim ? <Text dimColor>{look.icon}</Text> : icon(ui, look)}{' '}
-              <Text bold={isNew && !isDim} dimColor={isDim}>
-                {cutToCells(revision.title, roomLeft(input.columns, indent, changeWidth))}
-              </Text>
-            </Button>,
-            change !== '' && (
-              <Text color={isDim ? undefined : look.color} dimColor={isDim || look.color === undefined}>
-                {alignRight(change, changeWidth)}
-              </Text>
-            ),
-          )}
-          {revision.note !== '' && (
-            <Text wrap="truncate-end">
-              {markOf(isNew)}
-              <Text dimColor>
-                {' '.repeat(indent - 1)}
-                {cutToCells(revision.note, input.columns - indent)}
-              </Text>
-            </Text>
-          )}
-        </Box>
-      )
+      return revisionRow(ui, {
+        columns: input.columns,
+        revision,
+        change: changeOf(entry),
+        changeWidth,
+        isDim: !isLatest,
+        isBold: isNew,
+        mark: () => markOf(isNew),
+        press: { key: `${input.keyPrefix}trail:${task.id}:${index}`, onPress: () => actions.openDetails(task.id) },
+      })
     }),
   ]
 }

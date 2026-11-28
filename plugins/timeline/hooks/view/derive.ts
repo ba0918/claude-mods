@@ -26,7 +26,10 @@ export function isNewRevision(revision: Pick<Revision, 'at'>, lastPromptAt: numb
   return lastPromptAt === null || revision.at > lastPromptAt
 }
 
-const sameDone = (a: Revision['done'], b: Revision['done']) => a[0] === b[0] && a[1] === b[1]
+/** Whether a revision changed its task's status or its `done` from the one before it. */
+export function changesStatusOrDone(previous: Pick<Revision, 'status' | 'done'>, revision: Pick<Revision, 'status' | 'done'>): boolean {
+  return previous.status !== revision.status || previous.done[0] !== revision.done[0] || previous.done[1] !== revision.done[1]
+}
 
 /**
  * The trail, newest first. A revision that created a task is counted in its
@@ -46,7 +49,7 @@ export function trailOf(tree: Tree, lastPromptAt: number | null): TrailEntry[] {
       if (previous === undefined) added.set(revision.at, (added.get(revision.at) ?? 0) + 1)
       if (groups.has(task.id)) return
       const isChange =
-        previous === undefined ? revision.status !== 'pending' : previous.status !== revision.status || !sameDone(previous.done, revision.done)
+        previous === undefined ? revision.status !== 'pending' : changesStatusOrDone(previous, revision)
       if (isChange) own.push({ kind: 'change', task, revision, index, previous, isNew: isNewRevision(revision, lastPromptAt), isLatest: false })
     })
     const last = own.at(-1)
