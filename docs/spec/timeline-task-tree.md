@@ -305,6 +305,8 @@ Five fields, shown in `/config`:
 | Requests before a reminder | a positive integer | 24 |
 | Animate while working | on, off | on |
 
+Two more fields, for reports, are in [timeline: reports](timeline-reports.md#settings).
+
 The language field changes [interface text](timeline-look.md#language) only. The mod never
 tells the model which language to write task text in.
 
@@ -315,7 +317,6 @@ computations as pure functions, the tools and hooks through the test kit.
 
 ## Not built
 
-- Timed reports. They are the next piece of work after this one.
 - A person changing tasks from the interface: discussions, priorities, pause and continue
   requests.
 - Importing and exporting a tree.
@@ -338,7 +339,8 @@ computations as pure functions, the tools and hooks through the test kit.
   than the conversation's.
 - Including timed reports in this piece of work, or never building them: the trail with notes
   was tried first. The trail has since left the pane's main view
-  ([display, Rejected](timeline-display.md#rejected)); reports are still to be designed.
+  ([display, Rejected](timeline-display.md#rejected)), and reports are specified in
+  [timeline: reports](timeline-reports.md).
 - Attaching nothing beside the prompt in a session with no tree, and leaving the start of a
   tree to the standing instructions: once a session's earlier turns show work done without the
   timeline, the model keeps working that way. Measured with Claude Opus 5.5 on a follow-up

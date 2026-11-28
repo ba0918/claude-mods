@@ -16,5 +16,6 @@ Words that can be read two ways and have one meaning in this repository.
 | awaiting input | A session state: the turn has ended and the session waits for the person's prompt. | blocked, idle |
 | awaiting permission | A session state: a permission dialog is open and the turn cannot go on until the person answers. | blocked |
 | recent changes | The newest changes of a tree's leaves, shown newest first under the heading Recent. A task's own revisions, with their notes, are its history. | trail, log, timeline |
+| report | A summary of one period of a session (15 minutes or 1 hour), made from that period's task changes by a model call. | log, digest |
 | new change | A change of a leaf made after the person's last prompt in that session. | unread |
 | works | Of the mod in a session: it registers its tools, guides the model, draws and stores. It does not work in a child session. | active, enabled |

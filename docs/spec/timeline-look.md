@@ -16,7 +16,7 @@ the session list is in [timeline: sessions](timeline-sessions.md). Terms are in 
 | Task blocked | `!` | `warning`, bold |
 | Task paused | `‖` | `inactive` |
 | Task retired | `×` | dimmed |
-| New change | `●`, and `▌` at the left of a row under Recent | `claude` |
+| New change | `●`, and `▌` at the left of a row under Recent and of a new report | `claude` |
 | Session awaiting permission | `?` | `warning`, bold |
 | Session awaiting input | `❯` | `suggestion` |
 | Session running | `▶` | `suggestion` |
@@ -55,6 +55,16 @@ the session list is in [timeline: sessions](timeline-sessions.md). Terms are in 
 | Resumed (any other task became active) | `resumed` | `再開` |
 | Note (a revision that changed only the note) | `note` | `メモの更新` |
 | Trees | `Trees` | `ツリー` |
+| Reports | `Reports` | `レポート` |
+| No activity (a gap between reports) | `no activity` | `活動なし` |
+| Report failed | `report failed` | `レポートの作成に失敗` |
+| 15-minute report | `15 min report` | `15分のレポート` |
+| 1-hour report | `1 h report` | `1時間のレポート` |
+| Changes (after the number, in report details) | `changes` | `件の変更` |
+| Progress | `Progress` | `進捗` |
+| Open questions | `Open questions` | `未確定事項` |
+| Things you can do | `Things you can do` | `協力できること` |
+| Included reports | `Included reports` | `含まれるレポート` |
 
 Success: with the language set to `ja`, the pane's section headings read `タスク`, `最近の変更`;
 with `en`, `Tasks`, `Recent`.

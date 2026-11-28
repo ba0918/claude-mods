@@ -18,5 +18,7 @@ What the repository and each mod must do. These state present requirements.
 - [timeline: display](spec/timeline-display.md): the bar, the pane, the card.
 - [timeline: sessions](spec/timeline-sessions.md): session state, live sessions, the session
   list.
+- [timeline: reports](spec/timeline-reports.md): timed summaries of a session: when they are
+  made, how, what they cost, the Reports tab.
 
 The glossary is [CONTEXT.md](../CONTEXT.md) at the repository root.

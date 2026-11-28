@@ -11,7 +11,8 @@ own under the user's Claude Code configuration directory: the directory `CLAUDE_
 names when it is set, otherwise `~/.claude`. Nothing is written in the working directory.
 
 A file is created when the session's first tree is created, not before. It holds the trees with
-their tasks and histories, the selected tree, the transcript path Claude Code reported for the
+their tasks and histories, the [reports](timeline-reports.md#report) and the periods marked
+failed, the selected tree, the transcript path Claude Code reported for the
 session, the session's working directory, the time of the person's last prompt, and the
 [session state](timeline-sessions.md#session-state), time of last write and ended mark that
 [live sessions](timeline-sessions.md#live-sessions) defines.

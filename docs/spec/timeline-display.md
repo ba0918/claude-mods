@@ -78,7 +78,7 @@ Docked beside the transcript, the pane shows, top to bottom:
 ▌14:20 ✓ Refresh API                                done
  14:05 ! Issue production key                    blocked
 
- 1 This session    2 All sessions
+ 1 This session    2 Reports    3 All sessions
 ```
 
 1. **State**: the [session state](timeline-sessions.md#session-state) as a badge in inverse
@@ -113,8 +113,8 @@ Docked beside the transcript, the pane shows, top to bottom:
    - New changes carry the new-change rule `▌` at their left, and the heading shows the label
      `new` and their number when above zero. The number counts every new change, also those
      older than the five shown.
-5. **Tabs**: This session, [All sessions](timeline-sessions.md#session-list); the one shown is in
-   inverse colours.
+5. **Tabs**: This session, [Reports](timeline-reports.md#reports-tab),
+   [All sessions](timeline-sessions.md#session-list); the one shown is in inverse colours.
 
 A section heading is a horizontal rule across the pane with the section's label in it, and a
 number at its right when the section has one. A section with nothing to show is left out with
@@ -252,7 +252,6 @@ after that review.
 ## Not built
 
 - Changing a task, or sending anything to another session, from the pane.
-- A reports view.
 
 ## Rejected
 
@@ -260,7 +259,8 @@ after that review.
   was chosen so that the pane serves remembering, and built. In use the list grew with every
   update (see the counter-example under [This session, docked](#this-session-docked)), titles
   and notes were hard to tell apart, and the status was hard to find. The reference this mod
-  follows has no such list either: its panel is the tree, and looking back is left to reports.
+  follows has no such list either: its panel is the tree, and looking back is left to
+  [reports](timeline-reports.md).
 - A separate Now section above the tree: the same leaves appeared twice once the tree was open.
 - A row of counts per status under the bar as the legend for the icons: every leaf row now
   writes its status out.
