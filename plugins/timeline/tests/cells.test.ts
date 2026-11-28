@@ -1,0 +1,54 @@
+import { describe, expect, test } from 'claude-code/testing'
+import { cellWidth, cutToCells } from '../hooks/view/cells'
+
+describe('cell width', () => {
+  test('ASCII and the glyphs the views draw take one cell each', () => {
+    expect(cellWidth('Retry on expiry')).toBe(15)
+    expect(cellWidth('✓▶·‖×●❯━─▌▸▾→…!?')).toBe(16)
+  })
+
+  test('kana, kanji, the long-vowel mark, Japanese punctuation and the ideographic space take two cells', () => {
+    expect(cellWidth('トークン更新')).toBe(12)
+    expect(cellWidth('ひらがなー')).toBe(10)
+    expect(cellWidth('、。「」（）')).toBe(12)
+    expect(cellWidth('　')).toBe(2)
+    expect(cellWidth('ＡＢ')).toBe(4)
+  })
+
+  test('halfwidth katakana take one cell, combining marks none', () => {
+    expect(cellWidth('ｶﾀｶﾅ')).toBe(4)
+    expect(cellWidth('é')).toBe(1)
+  })
+
+  test('a character outside the basic plane is counted once, not per UTF-16 unit', () => {
+    expect(cellWidth('𠀋')).toBe(2)
+    expect(cellWidth('😀')).toBe(2)
+  })
+})
+
+describe('cutting to a width', () => {
+  test('a string that fits is returned unchanged', () => {
+    expect(cutToCells('Auth', 4)).toBe('Auth')
+    expect(cutToCells('認証', 4)).toBe('認証')
+  })
+
+  test('a string that does not fit ends with an ellipsis and is no wider than the width', () => {
+    expect(cutToCells('Retry on expiry', 6)).toBe('Retry…')
+    for (let width = 0; width <= 12; width++) {
+      const cut = cutToCells('トークンの更新処理', width)
+      expect(cellWidth(cut)).toBeLessThanOrEqual(width)
+      if (width > 0) expect(cut.endsWith('…')).toBe(true)
+    }
+  })
+
+  test('a cut never splits a wide character', () => {
+    expect(cutToCells('トークン', 4)).toBe('ト…')
+    expect(cutToCells('トークン', 5)).toBe('トー…')
+  })
+
+  test('widths of zero and one leave nothing and the ellipsis alone', () => {
+    expect(cutToCells('Auth', 0)).toBe('')
+    expect(cutToCells('Auth', 1)).toBe('…')
+    expect(cutToCells('', 0)).toBe('')
+  })
+})
