@@ -667,8 +667,7 @@ Shown by: test — through the kit:
   the setting on, with both;
 - a turn whose third request (setting at 3) is the final answer, with unfinished leaves, appends
   no row and submits no prompt, during the turn or after it ends;
-- with an unreadable own file, the next person's prompt carries the storage-unavailable context
-  and the one after it does not.
+- with an unreadable own file, the next person's prompt carries the storage-unavailable context.
 Left to the implementer: all wording (delegated); the state block's layout within what the
 specification lists.
 Stop and hand back if: `$.session.append` rows do not reach the model behind tool results in
