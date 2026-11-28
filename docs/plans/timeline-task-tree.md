@@ -591,7 +591,9 @@ Done when:
 - The file is first written when the first tree is created. The session model lives in
   `$.state` and is loaded from the file at bind; the transcript path comes from
   `classic.SessionStart`, `classic.UserPromptSubmit` or `classic.Stop`, and at each
-  `classic.Stop` the mod records whether the transcript exists (once seen, kept).
+  `classic.Stop` and each `turn.complete` of the main conversation, whatever its reason (an
+  interrupted turn or one ended by an error raises no `classic.Stop`), the mod records whether
+  the transcript exists (once seen, kept).
 - With a file present: a write of the current time every 60 seconds (`$.clock.every`), an
   ended mark at `session.end` and when a new id is bound, and the mark cleared at bind.
 - An unparseable own file is never written; the tools answer an error saying storage is
