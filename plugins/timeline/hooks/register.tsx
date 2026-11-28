@@ -12,7 +12,7 @@ import { noteTranscript } from './session/transcript'
 import { othersCounts, sessionView } from './session/views'
 import { barRow, storageLine } from './view/bar'
 import { cardBlock, summaryOf } from './view/card'
-import { paneTree } from './view/panel'
+import { paneMoves, paneTree } from './view/panel'
 import type { PanelActions } from './view/panel'
 import { changeView, getBinding, getMotion, getView, PANE_ID } from './state'
 import { dictionary } from './view/look'
@@ -173,7 +173,8 @@ export const register: Register = (on, options) => {
     const session = await sessionView($, settings)
     if (session.kind === 'none') return next(e)
     const view = await getView($)
-    const frame = session.kind === 'ok' && view.tab === 'this' && view.details === null && !view.isTreeListOpen ? await getMotion($) : null
+    // Only a drawing that can move reads the frame, so a still one is not redrawn with it.
+    const frame = session.kind === 'ok' && paneMoves(session.record, view) ? await getMotion($) : null
     const actions: PanelActions = {
       showTree: treeId => void changeView($, value => ({ ...value, viewedTree: treeId, isTreeListOpen: false, details: null })),
       openTrees: () => void changeView($, value => ({ ...value, isTreeListOpen: true, details: null })),

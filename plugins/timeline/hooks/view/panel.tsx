@@ -5,6 +5,7 @@ import { sessionList } from '../model/sessions'
 import type { SessionState, StoredFile } from '../model/stored'
 import type { Tree } from '../model/tasks'
 import { storageLine } from './bar'
+import { hasActiveLeaf, shownTree } from './derive'
 import { sessionListView } from './list'
 import type { Dictionary } from './look'
 import { tabs, thisSession } from './pane'
@@ -40,7 +41,7 @@ function layout(
   frame?: number,
 ): RenderChildren[] {
   const { Text } = ui
-  const shown = source.trees.find(tree => tree.id === input.view.viewedTree) ?? source.trees.find(tree => tree.id === source.selected)
+  const shown = shownTree(source, input.view.viewedTree)
   if (shown === undefined) return [<Text dimColor>{input.words.noTree}</Text>]
   return thisSession(
     ui,
@@ -73,6 +74,13 @@ function allSessions(ui: Table, input: PanelInput, actions: PanelActions): Rende
     <Button key="session-back" label={input.words.back} onPress={() => actions.closeSession()} />,
     ...layout(ui, input, actions, viewed.file, 's:'),
   ]
+}
+
+/** Whether the pane draws something that moves: this session's tree with an active leaf, in the tree's own view. */
+export function paneMoves(record: TimelineRecord, view: TimelineView): boolean {
+  if (view.tab !== 'this' || view.details !== null || view.isTreeListOpen) return false
+  const shown = shownTree(record, view.viewedTree)
+  return shown !== undefined && hasActiveLeaf(shown)
 }
 
 export function paneTree(ui: Table, input: PanelInput, actions: PanelActions) {

@@ -107,3 +107,13 @@ export function valueText(task: Pick<Task, 'status' | 'done'>, labels: Record<St
 export function selectedTree(record: { trees: readonly Tree[]; selected: string | null }): Tree | undefined {
   return record.trees.find(tree => tree.id === record.selected)
 }
+
+/** The tree the pane draws: the one the person chose to show, else the selected one. */
+export function shownTree(record: { trees: readonly Tree[]; selected: string | null }, viewedTree: string | null): Tree | undefined {
+  return record.trees.find(tree => tree.id === viewedTree) ?? selectedTree(record)
+}
+
+/** Whether a leaf of the tree is active: what the motion moves. */
+export function hasActiveLeaf(tree: Tree): boolean {
+  return leavesOf(tree).some(task => task.status === 'active')
+}
