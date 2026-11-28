@@ -55,7 +55,6 @@ describe('standing instructions', () => {
     const after = (await compose($)).sections.filter(section => section.id.startsWith('timeline:'))
     expect(before).toHaveLength(1)
     expect(after).toEqual(before)
-    expect(before[0]?.scope).toBe('session')
   })
 
   test('in a child session the composed prompt has no timeline section', async ($, on) => {

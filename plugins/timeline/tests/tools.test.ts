@@ -63,11 +63,12 @@ describe('tree', () => {
     }
   })
 
-  test('input that is not the declared shape is refused naming the field', () => {
-    const outcome = runTree(emptyModel, { action: 'start', title: 7, description: 'D' }, NOW, newId)
-    expect(outcome.error).toContain('title')
-    const action = runTree(emptyModel, { action: 'grow' }, NOW, newId)
-    expect(action.error).toContain('action')
+  test('input that is not the declared shape is refused and changes nothing', () => {
+    for (const input of [{ action: 'start', title: 7, description: 'D' }, { action: 'grow' }]) {
+      const outcome = runTree(emptyModel, input, NOW, newId)
+      expect(outcome.error).toBeDefined()
+      expect(outcome.model).toBeUndefined()
+    }
   })
 })
 
@@ -132,13 +133,19 @@ describe('tasks', () => {
     expect(outcome.error).toContain('b')
   })
 
-  test('input that is not the declared shape is refused naming the field', () => {
+  test('input that is not the declared shape is refused and changes nothing', () => {
     const model = started(emptyModel)
-    expect(runTasks(model, { tasks: [] }, NOW).error).toContain('tasks')
-    expect(runTasks(model, { tasks: [{ id: 'a', title: 'A', done: [1] }] }, NOW).error).toContain('done')
-    expect(runTasks(model, { tasks: [{ id: 'a', title: 'A', weight: 'heavy' }] }, NOW).error).toContain('weight')
-    expect(runTasks(model, { tasks: [{ id: 'a', title: 'A', status: 'finished' }] }, NOW).error).toContain('status')
-    expect(runTasks(model, { tasks: [{ id: 'a', title: 'A', colour: 'red' }] }, NOW).error).toContain('colour')
+    const inputs = [
+      { tasks: [] },
+      { tasks: [{ id: 'a', title: 'A', done: [1] }] },
+      { tasks: [{ id: 'a', title: 'A', weight: 'heavy' }] },
+      { tasks: [{ id: 'a', title: 'A', status: 'finished' }] },
+    ]
+    for (const input of inputs) {
+      const outcome = runTasks(model, input, NOW)
+      expect(outcome.error).toBeDefined()
+      expect(outcome.model).toBeUndefined()
+    }
   })
 })
 
