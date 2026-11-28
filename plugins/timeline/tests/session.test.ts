@@ -226,6 +226,17 @@ describe('storage', () => {
     await $.classic.Stop({ stop_hook_active: false })
     expect(fileOf(world, 'session-a')?.parsed?.transcriptSeen).toBe(true)
   })
+
+  test('a main turn that ends interrupted, with no Stop, records that the transcript exists', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await $.classic.SessionStart({ source: 'startup', transcript_path: '/config/projects/p/session-a.jsonl' })
+    await startTree($)
+    await $.turn.start({ text: 'go', turnId: 't1' })
+    world.seed('/config/projects/p/session-a.jsonl', '{}')
+    await $.turn.complete({ turnId: 't1', reason: 'aborted' } as never)
+    expect(fileOf(world, 'session-a')?.parsed?.transcriptSeen).toBe(true)
+  })
 })
 
 /** Lets the hooks' pending engine calls run: real time passes, the mocked clock does not. */

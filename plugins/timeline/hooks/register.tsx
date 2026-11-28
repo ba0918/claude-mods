@@ -87,6 +87,11 @@ export const register: Register = (on, options) => {
 
   on('turn.complete', async ($, e, next) => {
     await noteActivity($, settings, 'turn-complete', { agentId: e.agentId })
+    // A turn interrupted or ended by an error raises no classic.Stop, yet it has ended.
+    if (e.agentId === undefined) {
+      const binding = await bind($, settings)
+      if (binding.isWorking) await noteTranscript($, undefined, true)
+    }
     return next(e)
   })
 
