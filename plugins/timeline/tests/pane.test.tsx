@@ -652,6 +652,51 @@ describe('this session, columns', () => {
     }
   })
 
+  /** The task details' heading row: the task's icon and title at the left, its status label and done at the right. */
+  async function detailsHeading(ui: Awaited<ReturnType<typeof mountPane>>) {
+    return rowsWhere(await ui.drawn(), row => row.right.startsWith(EN.status.active))[0]
+  }
+
+  test('a short title in the task details heading is drawn whole, and the status label and done end at the right edge', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    for (const surface of SURFACES) {
+      const ui = await mountPane($, surface)
+      await pressByText(ui, /Retry on expiry/)
+      const row = await detailsHeading(ui)
+      if (row === undefined) throw new Error('no details heading')
+      expectTableRow(row, ROW)
+      expect(row.left.endsWith(' Retry on expiry')).toBe(true)
+      expect(row.right).toBe(`${EN.status.active}  2/3`)
+      await pressByText(ui, escape(EN.back))
+      await ui.unmount()
+    }
+  })
+
+  for (const [kind, title] of [
+    ['an ASCII', 'Retry on expiry with backoff, jitter and a cap, then report every failure to the person'],
+    ['a full-width', LONG],
+  ] as const)
+    test(`${kind} title longer than the pane is cut in the task details heading with an ellipsis, and the status label and done stay whole at the right edge`, async ($, on) => {
+      const world = installWorld(on)
+      await start($)
+      await sampleTree($, world)
+      await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'retry', title }] })
+      for (const surface of SURFACES) {
+        const ui = await mountPane($, surface)
+        await pressByText(ui, escape(title.slice(0, 10)))
+        const row = await detailsHeading(ui)
+        if (row === undefined) throw new Error('no details heading')
+        expectTableRow(row, ROW)
+        expect(row.left.endsWith('…')).toBe(true)
+        expect(row.left).toContain(title.slice(0, 10))
+        expect(row.right).toBe(`${EN.status.active}  2/3`)
+        await pressByText(ui, escape(EN.back))
+        await ui.unmount()
+      }
+    })
+
   test('a revision that changed neither status nor done is not a trail entry', async ($, on) => {
     const world = installWorld(on)
     await start($)

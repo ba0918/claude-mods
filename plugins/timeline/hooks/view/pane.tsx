@@ -372,6 +372,9 @@ function detailsView(ui: Table, tree: Tree, taskId: string, input: ThisSessionIn
   // The status label always; the done figures too when the value rule shows them in place of a label.
   const label = input.words.status[status]
   const value = valueText({ status, done: task.done }, input.words.status)
+  const right = value === undefined || value === label ? label : `${label}  ${value}`
+  const look = taskIcons[status]
+  const title = cutToCells(task.title, roomLeft(input.columns, cellWidth(`${look.icon} `), cellWidth(right)))
   const section = (title: string, text: string) =>
     text === '' ? null : (
       <Box flexDirection="column" width={input.columns}>
@@ -381,11 +384,12 @@ function detailsView(ui: Table, tree: Tree, taskId: string, input: ThisSessionIn
     )
   return [
     back,
+    // A table row, with a blank line above it.
     <Box width={input.columns} justifyContent="space-between" marginTop={1}>
       <Text bold wrap="truncate-end">
-        {icon(ui, taskIcons[status])} {task.title}
+        {icon(ui, look)} {title}
       </Text>
-      <Text>{value === undefined || value === label ? label : `${label}  ${value}`}</Text>
+      <Text>{right}</Text>
     </Box>,
     section(input.words.description, task.description),
     section(input.words.note, task.note),
