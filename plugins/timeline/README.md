@@ -44,9 +44,9 @@ conversation records what it delegates.
 Each session's trees are stored in one file under the Claude Code configuration directory
 (`CLAUDE_CONFIG_DIR`, or `~/.claude`), in `timeline/sessions/`. `--resume` shows the same trees;
 `/clear` starts with none. Once Claude Code has deleted a session's transcript, that session's
-file is deleted when another session starts. Nothing is written in your working directory. In a
-session started from inside another session (`CLAUDE_CODE_CHILD_SESSION` set), the mod does
-nothing.
+file is deleted when another session starts. On Windows, old files are not deleted and stay in
+place. Nothing is written in your working directory. In a session started from inside another
+session (`CLAUDE_CODE_CHILD_SESSION` set), the mod does nothing.
 
 ## Settings
 
