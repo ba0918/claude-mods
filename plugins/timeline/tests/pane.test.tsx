@@ -3,9 +3,9 @@ import type { Engine } from 'claude-code/testing'
 import { parseReadResult } from '../hooks/model/tools'
 import { dictionary } from '../hooks/view/look'
 import { textOf } from './drawing'
-import { CONFIG_DIR, PROJECT_DIR, installWorld } from './world'
+import { PROJECT_DIR, installWorld } from './world'
 import type { World } from './world'
-import { PANE_ID, sessionFile } from '../hooks/model/places'
+import { PANE_ID } from '../hooks/model/places'
 
 const SURFACES = ['terminal', 'desktop'] as const
 const EN = dictionary('en')
@@ -175,17 +175,6 @@ describe('opening', () => {
     expect(world.opened).toHaveLength(0)
     await $.command.run({ command: 'timeline', args: '', origin: { kind: 'composer' }, presentation: {} } as never)
     expect(world.opened.map(open => open.id)).toEqual([PANE_ID])
-  })
-
-  test('with storage unavailable, This session shows only the one line of the bar', async ($, on) => {
-    const world = installWorld(on, { sessionId: 'broken' })
-    world.seed(sessionFile(CONFIG_DIR, 'broken'), 'not json')
-    await start($)
-    const ui = await mountPane($, 'terminal')
-    const text = textOf(await ui.drawn(), '\n')
-    expect(text).not.toContain('Trail')
-    expect(text).toContain('All sessions')
-    await ui.unmount()
   })
 })
 

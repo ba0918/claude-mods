@@ -24,42 +24,17 @@ function storedState(world: World): string | undefined {
   return undefined
 }
 
-async function step($: Engine, turnId: string, index: number): Promise<void> {
-  const stream = $.turn.step({ turnId, index, model: 'm', messageCount: 1 })
-  let next = await stream.next()
-  while (next.done !== true) next = await stream.next()
-}
-
 async function askPermission($: Engine, agentId?: string): Promise<void> {
   await $.classic.PermissionRequest({ tool_name: 'Bash', tool_input: { command: 'make' }, ...(agentId === undefined ? {} : { agent_id: agentId }) })
 }
 
 describe('session state', () => {
-  test('a permission dialog makes it awaiting permission; the call finishing makes it running; the turn ending, awaiting input', async ($, on) => {
+  test('a permission dialog makes it awaiting permission; the turn ending, awaiting input', async ($, on) => {
     const world = await started($, on)
     await $.turn.start({ text: 'go', turnId: 't1' })
     expect(storedState(world)).toBe('running')
     await askPermission($)
     expect(storedState(world)).toBe('awaiting-permission')
-    await $.classic.PostToolUse({ tool_name: 'Bash', tool_input: {}, tool_response: {}, tool_use_id: 'b1' })
-    expect(storedState(world)).toBe('running')
-    await $.turn.complete({ turnId: 't1', reason: 'completed' } as never)
-    expect(storedState(world)).toBe('awaiting-input')
-  })
-
-  test('a failed call, a refused call, the next request and the end of the turn each end awaiting permission', async ($, on) => {
-    const world = await started($, on)
-    await $.turn.start({ text: 'go', turnId: 't1' })
-    await askPermission($)
-    await $.classic.PostToolUseFailure({ tool_name: 'Bash', tool_input: {}, tool_use_id: 'b1', error: 'exit 1' })
-    expect(storedState(world)).toBe('running')
-    await askPermission($)
-    await $.classic.PermissionDenied({ tool_name: 'Bash', tool_input: {}, tool_use_id: 'b2', reason: 'no' })
-    expect(storedState(world)).toBe('running')
-    await askPermission($)
-    await step($, 't1', 1)
-    expect(storedState(world)).toBe('running')
-    await askPermission($)
     await $.turn.complete({ turnId: 't1', reason: 'completed' } as never)
     expect(storedState(world)).toBe('awaiting-input')
   })

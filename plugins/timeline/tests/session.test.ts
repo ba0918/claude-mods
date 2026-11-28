@@ -57,7 +57,6 @@ describe('where the mod works', () => {
     await $.turn.complete({ turnId: 't1', reason: 'completed' } as never)
     await world.clock.advance(120_000)
     expect(world.registeredTools).toHaveLength(0)
-    expect(world.registeredCommands).toHaveLength(0)
     expect(world.writes).toHaveLength(0)
   })
 

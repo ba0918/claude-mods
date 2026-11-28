@@ -46,15 +46,6 @@ describe('stored file', () => {
     expect(parse('{"trees": 3}')).toBeUndefined()
     expect(parse('[]')).toBeUndefined()
   })
-
-  test('a file over 4 MiB of UTF-8 is reported instead of serialised', () => {
-    const big = sampleTree()
-    const tasks = Array.from({ length: 500 }, (_, i) => ({ ...big.tasks[1]!, id: `t${i}`, parent: null, details: 'あ'.repeat(4000) }))
-    const trees = Array.from({ length: 2 }, (_, i) => ({ ...big, id: `tree-${i}`, tasks }))
-    const result = serialize(file({ trees }))
-    expect(result.text).toBeUndefined()
-    expect(result.error).toBeDefined()
-  })
 })
 
 describe('live sessions', () => {

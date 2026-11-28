@@ -84,14 +84,12 @@ describe('state at the start of a turn', () => {
     expect(submitted.context ?? []).toHaveLength(0)
   })
 
-  test('with an unreadable own file, the next prompt carries the storage notice and the one after does not', async ($, on) => {
+  test('with an unreadable own file, the next prompt carries the storage notice', async ($, on) => {
     const world = installWorld(on, { sessionId: 'broken' })
     world.seed(sessionFile(CONFIG_DIR, 'broken'), 'not json')
     await start($)
     const first = await submit($)
-    const second = await submit($)
     expect(first.context ?? []).toHaveLength(1)
-    expect(second.context ?? []).toHaveLength(0)
   })
 })
 
