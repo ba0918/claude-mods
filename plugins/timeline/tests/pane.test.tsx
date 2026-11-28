@@ -178,6 +178,19 @@ describe('opening', () => {
   })
 })
 
+describe('the /timeline command', () => {
+  for (const language of ['en', 'ja'] as const) {
+    test(`with the language ${language}, its description and its output come from the ${language} dictionary`, { options: { language } }, async ($, on) => {
+      const world = installWorld(on)
+      await start($)
+      const words = dictionary(language)
+      expect(world.commandDescriptions.get('timeline')).toBe(words.commandDescription)
+      const ran = await $.command.run({ command: 'timeline', args: '', origin: { kind: 'composer' }, presentation: {} } as never)
+      expect((ran as { text?: string }).text).toBe(words.paneOpened)
+    })
+  }
+})
+
 describe('child session', () => {
   test('in a child session the pane draws nothing', async ($, on) => {
     installWorld(on, { env: { CLAUDE_CODE_CHILD_SESSION: '1' } })

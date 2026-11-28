@@ -7,6 +7,7 @@ import type { StoredFile } from '../model/stored'
 import { measureAll } from '../model/tasks'
 import { toolSpecs } from '../model/specs'
 import { changeActivity, changeBinding, changeReceipts, getBinding, getRecord, idleActivity, PANE_ID, setRecord, setStorageNoticePending } from '../state'
+import { dictionary } from '../view/look'
 import { refreshOthers } from './others'
 import { changeRecord, deleteOldFiles, fileName, persist, sessionsDir } from './storage'
 import type { TimelineBinding, TimelineRecord } from '../../types'
@@ -27,11 +28,11 @@ export function idleState(record: Pick<TimelineRecord, 'trees' | 'selected'>): T
   return tree !== undefined && measureAll(tree.tasks).get(null)?.status === 'done' ? 'all-done' : 'awaiting-input'
 }
 
-async function register($: EngineInterface): Promise<void> {
+async function register($: EngineInterface, settings: Settings): Promise<void> {
   if (environment.hasRegistered) return
   try {
     for (const spec of toolSpecs) await $.tool.register({ ...spec, isDeferred: false })
-    await $.command.register({ name: COMMAND, description: "Open the timeline pane: this session's task tree and every live session." })
+    await $.command.register({ name: COMMAND, description: dictionary(settings.language).commandDescription })
     environment.hasRegistered = true
   } catch {
     // Registration rejects before the session is ready; the next entry point tries again.
@@ -130,7 +131,7 @@ export async function bind($: EngineInterface, settings: Settings): Promise<Time
     }
   }
   if (binding.isWorking) {
-    await register($)
+    await register($, settings)
     arm($)
   }
   return binding

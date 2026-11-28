@@ -130,7 +130,7 @@ export const register: Register = (on, options) => {
   on('command.run', { command: 'timeline' }, async $ => {
     await bind($, settings)
     await openPane($)
-    return { text: 'Opened the timeline pane.' }
+    return { text: dictionary(settings.language).paneOpened }
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {

@@ -45,6 +45,10 @@ export type Dictionary = {
   history: string
   noSessions: string
   noTree: string
+  /** The /timeline command's description in the command list. */
+  commandDescription: string
+  /** What /timeline answers once it has opened the pane. */
+  paneOpened: string
   ago: (ms: number) => string
   elapsed: (ms: number) => string
 }
@@ -77,6 +81,8 @@ const en: Dictionary = {
   history: 'History',
   noSessions: 'No live session has a tree.',
   noTree: 'No task tree in this session yet.',
+  commandDescription: "Open the timeline pane: this session's task tree and every live session.",
+  paneOpened: 'Opened the timeline pane.',
   ago: ms => (ms < 60_000 ? 'now' : `${duration(ms, { d: 'd', h: 'h', m: 'm' })} ago`),
   elapsed: ms => duration(ms, { d: 'd', h: 'h', m: 'm' }),
 }
@@ -101,6 +107,8 @@ const ja: Dictionary = {
   history: '履歴',
   noSessions: 'ツリーのある稼働中のセッションはありません。',
   noTree: 'このセッションにはまだタスクツリーがありません。',
+  commandDescription: 'timeline ペインを開く: このセッションのタスクツリーと、稼働中の全セッション',
+  paneOpened: 'timeline ペインを開きました。',
   ago: ms => (ms < 60_000 ? '今' : `${duration(ms, { d: '日', h: '時間', m: '分' })}前`),
   elapsed: ms => duration(ms, { d: '日', h: '時間', m: '分' }),
 }

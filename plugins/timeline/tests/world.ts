@@ -24,6 +24,8 @@ export type World = {
   processRuns: (readonly string[])[]
   registeredTools: { name: string; isDeferred?: unknown; description: string; inputSchema: Record<string, unknown> }[]
   registeredCommands: string[]
+  /** Each registered command's description, by name. */
+  commandDescriptions: Map<string, string>
   opened: { id: string; title?: string }[]
   /** Texts of the prompts that reached the engine. */
   submitted: string[]
@@ -74,6 +76,7 @@ export function installWorld(on: On, options: WorldOptions = {}): World {
     processRuns: [],
     registeredTools: [],
     registeredCommands: [],
+    commandDescriptions: new Map(),
     opened: [],
     submitted: [],
     respondWith: uses => {
@@ -148,6 +151,7 @@ export function installWorld(on: On, options: WorldOptions = {}): World {
   })
   on('command.register', (_, e) => {
     world.registeredCommands = [...world.registeredCommands.filter(name => name !== e.name), e.name]
+    world.commandDescriptions.set(e.name, e.description)
     return { value: { command: e.name } }
   })
   on('ui.open', (_, e) => {
