@@ -18,8 +18,15 @@ A session in which the mod works has one state, in this order of precedence:
 
 The session writes its state to its stored file when the state changes.
 
+The mod learns that a dialog has closed only when the call it was about ends or is refused, or
+when the loop that asked moves on, so a long call the person allowed keeps the session at
+awaiting permission until that call ends. Knowing the moment of the answer would need a hook on
+every tool call, which stops Claude Code moving tools to the background. A request that a
+permission hook answers without a dialog is not awaiting permission.
+
 Success: while a permission dialog is open in a session, its stored state is awaiting
-permission; after the person answers, it is running; after the turn ends, awaiting input.
+permission; when the call it was about ends, it is running; after the turn ends, awaiting input.
+Another call ending meanwhile does not change it.
 Counter-example: showing a session stopped at a permission dialog as running.
 
 ### Live sessions
@@ -76,6 +83,8 @@ Counter-example: listing ended sessions; resuming an old session already has `/r
 
 ## Rejected
 
+- Returning to running the moment the person answers a dialog: it needs a hook on every tool
+  call, which turns off background execution and live output for all tools.
 - Putting the session list off to a later piece of work: seeing parallel sessions is the main
   use.
 - The list showing sessions updated in the last 24 hours, or all: the list is for what is live

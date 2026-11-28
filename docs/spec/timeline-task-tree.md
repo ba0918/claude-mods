@@ -257,7 +257,7 @@ only in the standing instructions.
 
 ## Settings
 
-Four fields, shown in `/config`:
+Five fields, shown in `/config`:
 
 | Field | Values | Default |
 |---|---|---|
@@ -265,6 +265,7 @@ Four fields, shown in `/config`:
 | Keep built-in task tools | on, off | off |
 | Open the pane automatically | on, off | on |
 | Requests before a reminder | a positive integer | 24 |
+| Animate while working | on, off | on |
 
 The language field changes [interface text](timeline-display.md#language) only. The mod never
 tells the model which language to write task text in.
