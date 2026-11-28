@@ -22,6 +22,8 @@ function file(sessionId: string, overrides: Partial<StoredFile> = {}): StoredFil
   return {
     sessionId,
     trees: [tree(NOW - 5 * MINUTE)],
+    reports: [],
+    failed: [],
     selected: 'tree-1',
     transcriptPath: null,
     transcriptSeen: false,

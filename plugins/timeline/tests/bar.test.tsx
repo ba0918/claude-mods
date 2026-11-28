@@ -48,6 +48,8 @@ function seedOther(world: World, sessionId: string, state: StoredFile['state']):
   const file: StoredFile = {
     sessionId,
     trees: [{ id: 't', title: 'Other goal', description: 'D', createdAt: 0, tasks: [] }],
+    reports: [],
+    failed: [],
     selected: 't',
     transcriptPath: null,
     transcriptSeen: false,

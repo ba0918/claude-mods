@@ -36,6 +36,18 @@
       "title": "Animate while working",
       "description": "While a turn is in progress, step the icon of each active task and move a bright cell along the progress bar.",
       "default": true
+    },
+    "reports": {
+      "type": "boolean",
+      "title": "Make reports",
+      "description": "Every 15 minutes with a task change, and every hour, summarise the session's task changes with one model call each. The calls count toward the session's cost. Off: no call is made; stored reports stay readable.",
+      "default": true
+    },
+    "reportModel": {
+      "type": "string",
+      "title": "Model for reports",
+      "description": "The model alias or id the report summaries are made with.",
+      "default": "haiku"
     }
   }
 }

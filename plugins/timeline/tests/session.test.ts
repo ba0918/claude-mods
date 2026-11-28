@@ -107,6 +107,8 @@ describe('storage', () => {
     const stored: StoredFile = {
       sessionId: 'resumed',
       trees: [tree],
+      reports: [],
+      failed: [],
       selected: 'tree-9',
       transcriptPath: null,
       transcriptSeen: false,
@@ -157,6 +159,8 @@ describe('storage', () => {
     const stored: StoredFile = {
       sessionId: 'unchecked',
       trees: [{ id: 'tree-9', title: 'Stored goal', description: 'From before.', createdAt: 1, tasks: [] }],
+      reports: [],
+      failed: [],
       selected: 'tree-9',
       transcriptPath: null,
       transcriptSeen: false,
@@ -321,6 +325,8 @@ describe('opening the pane', () => {
     const stored: StoredFile = {
       sessionId: 'resumed',
       trees: [{ id: 'tree-9', title: 'Stored', description: 'D', createdAt: 1, tasks: [] }],
+      reports: [],
+      failed: [],
       selected: 'tree-9',
       transcriptPath: null,
       transcriptSeen: false,

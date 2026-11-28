@@ -78,6 +78,31 @@ export type Dictionary = {
   paneOpened: string
   ago: (ms: number) => string
   elapsed: (ms: number) => string
+  reports: string
+  /** A gap between reports. */
+  noActivity: string
+  reportFailed: string
+  quarterReport: string
+  hourReport: string
+  /** After the number of task changes in report details. */
+  changes: string
+  changeCount: (count: number) => string
+  progress: string
+  openQuestions: string
+  thingsYouCanDo: string
+  includedReports: string
+  /** The Reports tab's first row: the current time. */
+  nowAt: (clock: string) => string
+  /** The Reports tab without any report. */
+  noReports: string
+  /** The Reports tab with the setting `reports` off. */
+  reportsOff: string
+  /** A gap's length, written without spaces: `1h45m`. */
+  span: (ms: number) => string
+}
+
+function compact(ms: number, units: { d: string; h: string; m: string }): string {
+  return duration(ms, units).replace(/ /g, '')
 }
 
 function duration(ms: number, units: { d: string; h: string; m: string }): string {
@@ -120,6 +145,21 @@ const en: Dictionary = {
   paneOpened: 'Opened the timeline pane.',
   ago: ms => (ms < 60_000 ? 'now' : `${duration(ms, { d: 'd', h: 'h', m: 'm' })} ago`),
   elapsed: ms => duration(ms, { d: 'd', h: 'h', m: 'm' }),
+  reports: 'Reports',
+  noActivity: 'no activity',
+  reportFailed: 'report failed',
+  quarterReport: '15 min report',
+  hourReport: '1 h report',
+  changes: 'changes',
+  changeCount: count => `${count} ${count === 1 ? 'change' : 'changes'}`,
+  progress: 'Progress',
+  openQuestions: 'Open questions',
+  thingsYouCanDo: 'Things you can do',
+  includedReports: 'Included reports',
+  nowAt: clock => `now ${clock}`,
+  noReports: 'No report yet. The first comes after the first 15-minute period with a task change.',
+  reportsOff: 'Reports are off (setting: reports). No new report is made.',
+  span: ms => compact(ms, { d: 'd', h: 'h', m: 'm' }),
 }
 
 const ja: Dictionary = {
@@ -154,6 +194,21 @@ const ja: Dictionary = {
   paneOpened: 'timeline ペインを開きました。',
   ago: ms => (ms < 60_000 ? '今' : `${duration(ms, { d: '日', h: '時間', m: '分' })}前`),
   elapsed: ms => duration(ms, { d: '日', h: '時間', m: '分' }),
+  reports: 'レポート',
+  noActivity: '活動なし',
+  reportFailed: 'レポートの作成に失敗',
+  quarterReport: '15分のレポート',
+  hourReport: '1時間のレポート',
+  changes: '件の変更',
+  changeCount: count => `${count}件の変更`,
+  progress: '進捗',
+  openQuestions: '未確定事項',
+  thingsYouCanDo: '協力できること',
+  includedReports: '含まれるレポート',
+  nowAt: clock => `現在 ${clock}`,
+  noReports: 'レポートはまだありません。タスクの変更がある最初の 15 分の区間が終わると作成されます。',
+  reportsOff: 'レポートの作成はオフです(設定 reports)。新しいレポートは作成されません。',
+  span: ms => compact(ms, { d: '日', h: '時間', m: '分' }),
 }
 
 export function dictionary(language: Language): Dictionary {

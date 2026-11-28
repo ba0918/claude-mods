@@ -9,6 +9,7 @@ import { toolSpecs } from '../model/specs'
 import { changeActivity, changeBinding, changeReceipts, changeView, getBinding, idleActivity, initialView, latestRecord, PANE_ID, setRecord, setStorageNoticePending } from '../state'
 import { dictionary } from '../view/look'
 import { resumeMotion, stopMotion } from './motion'
+import { checkReports, CHECK_MS } from './reports'
 import { refreshOthers } from './others'
 import { changeRecord, deleteOldFiles, fileName, inRecordTurn, persist, sessionsDir } from './storage'
 import type { TimelineBinding, TimelineRecord } from '../../types'
@@ -49,11 +50,13 @@ async function heartbeat($: EngineInterface): Promise<void> {
   })
 }
 
-function arm($: EngineInterface): void {
+function arm($: EngineInterface, settings: Settings): void {
   if (environment.hasTimers) return
   environment.hasTimers = true
   $.clock.every(60_000, () => void heartbeat($).catch(() => undefined))
   $.clock.every(10_000, () => void refreshOthers($).catch(() => undefined))
+  // Also the first check after a session starts or is resumed, which catches up on periods that ended while it was away.
+  $.clock.every(CHECK_MS, () => void checkReports($, settings).catch(() => undefined))
 }
 
 /** Writes the ended mark to the bound session's file, when it has one. */
@@ -88,6 +91,8 @@ async function loadSession($: EngineInterface, sessionId: string, settings: Sett
   const fresh: TimelineRecord = {
     sessionId,
     trees: [],
+    reports: [],
+    failed: [],
     selected: null,
     transcriptPath: null,
     transcriptSeen: false,
@@ -142,7 +147,7 @@ export async function bind($: EngineInterface, settings: Settings): Promise<Time
   }
   if (binding.isWorking) {
     await register($, settings)
-    arm($)
+    arm($, settings)
     await resumeMotion($)
   }
   return binding

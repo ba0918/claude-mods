@@ -31,8 +31,10 @@ Answer `y` to add the marketplace, then choose a scope.
   each with its note. When the
   session has several trees, the state row shows which one is drawn and how many there are, such
   as `2/3`; press it to open the list of trees and choose one to show. Choosing a tree changes
-  only what the pane shows, not the tree the model works on. The All sessions tab lists every
-  live session that has a tree; press one to read its tree.
+  only what the pane shows, not the tree the model works on. The Reports tab shows the
+  session's reports, newest first (see [Reports](#reports)). The All sessions tab lists every
+  live session that has a tree; press one to read its tree. The digits 1, 2 and 3 switch
+  between the three tabs while the pane has the keyboard.
 - **A card** in place of the tool row of each task update in the conversation: what changed and
   the progress before and after.
 
@@ -42,6 +44,37 @@ moves along the progress bar, in the bar and in the pane; they stop when the tur
 The pane opens by itself when the first tree is created, or when a session starts or resumes
 with a stored tree, on a terminal at least 144 columns wide. Below that width, open it with
 `/timeline`.
+
+## Reports
+
+A report is a short summary of what the session did in one period, so that you can read what
+happened in order without reading every task update. After each 15-minute period (starting at
+:00, :15, :30 or :45) in which a task changed, the mod asks a model, within about a minute, to
+summarise the changes of that period: what was done, the open questions the notes state, and
+what the notes say is waiting for you. After each hour it combines that hour's reports into one.
+A period without a task change gets no report. When a session starts or is resumed, periods
+that ended while it was not running are reported then, the newest eight at most.
+
+The model is sent only the task changes of the period (the time, the task's title, its status,
+its progress and the note), never the conversation or the tree's description. So a report is
+only as good as the notes the model writes on its task updates.
+
+**Reports cost money.** Each report is one `$.model.complete` call with the model the
+`Model for reports` setting names (`haiku` by default), and the calls count toward the session's
+cost. Measured on this mod's own development session with `haiku`, a call cost about $0.0005.
+At most four 15-minute reports and one hourly report are made per hour, and none while nothing
+changes. A summary that cannot be made is tried once more; after a second failure the period
+shows `report failed` and is not tried again. Turn the `Make reports` setting off to make no
+call; reports already made stay readable.
+
+In the Reports tab, each hour that has reports is a row with its hourly summary, and the
+15-minute reports are listed under it. A stretch of 15 minutes or more without a report is one
+row, `no activity`, however long it was. Reports made after your last prompt carry a `▌` mark.
+Press a report to read it whole, with the tasks that changed in it (press a task to read its
+details) or, for an hourly report, the 15-minute reports it was made from.
+
+Reports are made only in the session where the mod works, while its process runs, and are
+stored in the session's file with its trees.
 
 ## How it works
 
@@ -69,11 +102,13 @@ In `/config`:
 | Open the pane automatically | on, off | on |
 | Requests before a reminder | a positive integer | 24 |
 | Animate while working | on, off | on |
+| Make reports | on, off | on |
+| Model for reports | a model alias or id | `haiku` |
 
 The language changes only what the mod draws; task text is shown as the model wrote it. The
 reminder asks the model to save its progress after that many requests without a task or tree
 update, counted across turns. With animation off, nothing moves: active tasks keep their `▶`
-icon.
+icon. The two report settings are described under [Reports](#reports).
 
 ## Credits
 

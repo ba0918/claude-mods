@@ -41,10 +41,37 @@ export type TimelineTree = {
 
 export type TimelineSessionState = 'awaiting-permission' | 'running' | 'all-done' | 'awaiting-input'
 
+/** A report's level: a 15-minute period or a 1-hour period. */
+export type TimelineReportLevel = 'quarter' | 'hour'
+
+/** One period of a session, aligned to the local clock; `end` is exclusive. */
+export type TimelinePeriod = { level: TimelineReportLevel; start: number; end: number }
+
+/** A report's three lists of short sentences. */
+export type TimelineSummary = {
+  progress: readonly string[]
+  uncertainties: readonly string[]
+  userActions: readonly string[]
+}
+
+/** A summary of one period of the session, made from its task changes. */
+export type TimelineReport = TimelinePeriod & {
+  summary: TimelineSummary
+  /** The number of task changes in the period. */
+  changes: number
+  /** For a 1-hour report, the starts of the 15-minute reports it was made from; empty otherwise. */
+  parts: readonly number[]
+  /** When it was made, for the new-change rule. */
+  madeAt: number
+}
+
 /** What a session keeps and stores: its file's contents less the write time. */
 export type TimelineRecord = {
   sessionId: string
   trees: readonly TimelineTree[]
+  reports: readonly TimelineReport[]
+  /** Periods whose report failed twice and is not tried again. */
+  failed: readonly TimelinePeriod[]
   selected: string | null
   transcriptPath: string | null
   transcriptSeen: boolean
@@ -90,7 +117,13 @@ export type TimelineOtherSession = TimelineRecord & { lastWriteAt: number }
  * tree shown back to the selected one and closes the tree list.
  */
 export type TimelineView = {
-  tab: 'this' | 'all'
+  tab: 'this' | 'reports' | 'all'
+  /** The report whose details are open, as `level:start`; null: the Reports tab's list. */
+  report: string | null
+  /** The 1-hour report an included report was opened from, which back returns to. */
+  reportFrom: string | null
+  /** The task whose details were opened from a report, by tree and task id. */
+  reportTask: { treeId: string; taskId: string } | null
   viewedTree: string | null
   isTreeListOpen: boolean
   groups: Readonly<Record<string, Readonly<Record<string, boolean>>>>
@@ -108,7 +141,7 @@ declare module 'claude-code' {
       activity: Shaped<TimelineActivity>
       isStorageNoticePending: boolean
       others: readonly TimelineOtherSession[]
-      view: TimelineView
+      view: Shaped<TimelineView>
       /** The frame of the motion while a turn runs; null when nothing moves. */
       motion: number | null
     }

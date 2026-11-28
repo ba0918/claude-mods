@@ -1145,8 +1145,12 @@ describe('tabs', () => {
     await start($)
     await sampleTree($, world)
     const ui = await mountPane($, 'terminal')
-    const tabs = await ui.findAll({ type: 'Button', text: /sessions?$/i })
-    expect(tabs.map(tab => tab.props.hotkey)).toEqual(['1', '2'])
+    const tabs = (await ui.findAll({ type: 'Button' })).filter(button => button.key?.startsWith('tab-'))
+    expect(tabs.map(tab => [tab.props.label, tab.props.hotkey])).toEqual([
+      [EN.thisSession, '1'],
+      [EN.reports, '2'],
+      [EN.allSessions, '3'],
+    ])
     await pressByText(ui, /All sessions/)
     expect(textOf(await ui.drawn(), '\n')).not.toContain(EN.recent)
     await pressByText(ui, /This session/)

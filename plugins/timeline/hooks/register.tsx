@@ -182,9 +182,14 @@ export const register: Register = (on, options) => {
         void changeView($, value => ({ ...value, groups: { ...value.groups, [treeId]: { ...value.groups[treeId], [taskId]: isOpen } } })),
       openDetails: taskId => void changeView($, value => ({ ...value, details: taskId })),
       closeDetails: () => void changeView($, value => ({ ...value, details: null })),
-      showTab: tab => void changeView($, value => ({ ...value, tab, isTreeListOpen: false, details: null, viewedSession: null })),
+      showTab: tab =>
+        void changeView($, value => ({ ...value, tab, isTreeListOpen: false, details: null, viewedSession: null, report: null, reportFrom: null, reportTask: null })),
       openSession: sessionId => void changeView($, value => ({ ...value, viewedSession: sessionId, isTreeListOpen: false, details: null })),
       closeSession: () => void changeView($, value => ({ ...value, viewedSession: null, isTreeListOpen: false, details: null })),
+      openReport: (key, from) => void changeView($, value => ({ ...value, report: key, reportFrom: from ?? null, reportTask: null })),
+      closeReport: () => void changeView($, value => ({ ...value, report: value.reportFrom, reportFrom: null, reportTask: null })),
+      openReportTask: (treeId, taskId) => void changeView($, value => ({ ...value, reportTask: { treeId, taskId } })),
+      closeReportTask: () => void changeView($, value => ({ ...value, reportTask: null })),
     }
     return paneTree(
       $.ui.resolve(e),
@@ -197,6 +202,7 @@ export const register: Register = (on, options) => {
         columns: Math.max(20, e.props.bodyColumns - 2),
         isInline: e.props.placement === 'inline',
         words: dictionary(settings.language),
+        isReportsOn: settings.reports,
         frame: frame ?? undefined,
       },
       actions,

@@ -1,7 +1,7 @@
 // A session's stored file: its contents, liveness, and which old files to delete.
 import { statuses } from './tasks'
 import type { Revision, Task, Tree } from './tasks'
-import type { TimelineRecord, TimelineSessionState } from '../../types'
+import type { TimelinePeriod, TimelineRecord, TimelineReport, TimelineSessionState } from '../../types'
 
 export type SessionState = TimelineSessionState
 
@@ -83,6 +83,33 @@ function isTree(value: unknown): value is Tree {
   )
 }
 
+const hasPeriod = (value: Unknown) => (value.level === 'quarter' || value.level === 'hour') && isNumber(value.start) && isNumber(value.end)
+
+function isPeriod(value: unknown): value is TimelinePeriod {
+  return isObject(value) && hasPeriod(value)
+}
+
+const isStrings = (value: unknown) => Array.isArray(value) && value.every(isString)
+
+function isReport(value: unknown): value is TimelineReport {
+  return (
+    isObject(value) &&
+    hasPeriod(value) &&
+    isObject(value.summary) &&
+    isStrings(value.summary.progress) &&
+    isStrings(value.summary.uncertainties) &&
+    isStrings(value.summary.userActions) &&
+    isNumber(value.changes) &&
+    Array.isArray(value.parts) &&
+    value.parts.every(isNumber) &&
+    isNumber(value.madeAt)
+  )
+}
+
+/** A list the file may lack, as a file written before reports existed does: absent is empty. */
+const optionalList = <T>(value: unknown, check: (item: unknown) => item is T): readonly T[] | undefined =>
+  value === undefined ? [] : Array.isArray(value) && value.every(check) ? value : undefined
+
 /** Reads a stored file; undefined for text that is not JSON or not its shape. */
 export function parse(text: string): StoredFile | undefined {
   let value: unknown
@@ -107,8 +134,11 @@ export function parse(text: string): StoredFile | undefined {
     typeof value.isEnded !== 'boolean'
   )
     return undefined
+  const reports = optionalList(value.reports, isReport)
+  const failed = optionalList(value.failed, isPeriod)
+  if (reports === undefined || failed === undefined) return undefined
   const { version: _version, ...file } = value
-  return file as StoredFile
+  return { ...file, reports, failed } as StoredFile
 }
 
 /** A session is live while its file has no ended mark and was written under 3 minutes ago. */

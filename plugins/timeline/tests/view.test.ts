@@ -36,6 +36,27 @@ describe('labels and icons', () => {
     expect(rows('ja')).toEqual(['完了', '作業中', '未着手', '待ち', '一時停止', '取りやめ', 'タスク', '最近の変更', 'タスク完了', 'いまの状況', '結果', '待っている理由', '新着', 'このセッション', '全セッション', 'ほか', '開始', '再開', 'メモの更新', '実行中', '入力待ち', '許可待ち', '全タスク完了', 'ツリー'])
   })
 
+  test('the report labels are encoded exactly in both languages', () => {
+    const rows = (language: 'en' | 'ja') => {
+      const d = dictionary(language)
+      return [d.reports, d.noActivity, d.reportFailed, d.quarterReport, d.hourReport, d.changes, d.progress, d.openQuestions, d.thingsYouCanDo, d.includedReports]
+    }
+    expect(rows('en')).toEqual(['Reports', 'no activity', 'report failed', '15 min report', '1 h report', 'changes', 'Progress', 'Open questions', 'Things you can do', 'Included reports'])
+    expect(rows('ja')).toEqual(['レポート', '活動なし', 'レポートの作成に失敗', '15分のレポート', '1時間のレポート', '件の変更', '進捗', '未確定事項', '協力できること', '含まれるレポート'])
+  })
+
+  test('a gap is as long as it is, without a space: 1h45m, 15m, 1d2h', () => {
+    const en = dictionary('en')
+    expect([en.span(105 * 60_000), en.span(15 * 60_000), en.span(26 * 60 * 60_000)]).toEqual(['1h45m', '15m', '1d2h'])
+    expect(dictionary('ja').span(105 * 60_000)).toBe('1時間45分')
+  })
+
+  test('the number of changes reads 3 changes, 1 change, 3件の変更', () => {
+    expect(dictionary('en').changeCount(3)).toBe('3 changes')
+    expect(dictionary('en').changeCount(1)).toBe('1 change')
+    expect(dictionary('ja').changeCount(3)).toBe('3件の変更')
+  })
+
   test('the icon table is encoded exactly, and no two task icons nor two session icons are equal', () => {
     expect(Object.fromEntries(Object.entries(taskIcons).map(([key, look]) => [key, [look.icon, look.color ?? 'dim', look.bold === true]]))).toEqual({
       done: ['✓', 'success', false],

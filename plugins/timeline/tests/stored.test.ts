@@ -22,6 +22,8 @@ function file(overrides: Partial<StoredFile> = {}): StoredFile {
   return {
     sessionId: 'other',
     trees: [sampleTree()],
+    reports: [],
+    failed: [],
     selected: 'tree-1',
     transcriptPath: '/config/projects/x/other.jsonl',
     transcriptSeen: false,
@@ -39,6 +41,24 @@ describe('stored file', () => {
     const original = file({ lastPromptAt: 55, transcriptSeen: true, state: 'running' })
     const text = serialize(original).text ?? ''
     expect(parse(text)).toEqual(original)
+  })
+
+  test('reports and failed periods are kept with the trees', () => {
+    const report = { level: 'quarter' as const, start: 0, end: 900_000, summary: { progress: ['Did A.'], uncertainties: [], userActions: ['Approve B.'] }, changes: 2, parts: [], madeAt: 901_000 }
+    const original = file({ reports: [report], failed: [{ level: 'hour', start: 0, end: 3_600_000 }] })
+    expect(parse(serialize(original).text ?? '')).toEqual(original)
+  })
+
+  test('an older file without reports loads with none', () => {
+    const { reports: _reports, failed: _failed, ...older } = file()
+    const parsed = parse(JSON.stringify({ version: 1, ...older }))
+    expect(parsed?.reports).toEqual([])
+    expect(parsed?.failed).toEqual([])
+  })
+
+  test('a file whose reports are not of the shape fails to parse', () => {
+    const text = JSON.stringify({ version: 1, ...file(), reports: [{ level: 'day', start: 0 }] })
+    expect(parse(text)).toBeUndefined()
   })
 
   test('a text that is not JSON, or not the shape, fails to parse', () => {

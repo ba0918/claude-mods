@@ -1,6 +1,7 @@
 // The pane's This session view: docked, narrow, and task details.
 import type { RenderChildren } from 'claude-code'
 
+import { clockOf } from '../model/reports'
 import { measureAll } from '../model/tasks'
 import type { Measure, Revision, Status, Task, Tree } from '../model/tasks'
 import type { SessionState } from '../model/stored'
@@ -12,6 +13,7 @@ import { GAP, alignRight, cellWidth, cutToCells, roomLeft, wrapToCells } from '.
 import { PERCENT_CELLS, SMALL_BAR_CELLS, heading, icon, progressBar, smallBar, tableRow } from './pieces'
 import { treeList } from './trees'
 import type { Table } from './pieces'
+import type { TimelineView } from '../../types'
 
 /** What a press in the pane asks for; the hook turns each into a view change. */
 export type PaneActions = {
@@ -21,7 +23,7 @@ export type PaneActions = {
   toggleGroup: (treeId: string, taskId: string, isOpen: boolean) => void
   openDetails: (taskId: string) => void
   closeDetails: () => void
-  showTab: (tab: 'this' | 'all') => void
+  showTab: (tab: TimelineView['tab']) => void
 }
 
 export type ThisSessionInput = {
@@ -53,10 +55,7 @@ const BORDER_CELLS = 4
 /** Between the parts of a line laid out without columns, as the bar separates its parts: never `·`, the pending icon. */
 const SEPARATOR = ' '.repeat(GAP)
 
-function clock(at: number): string {
-  const date = new Date(at)
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
-}
+const clock = clockOf
 
 /** What a revision did: `started` or `resumed` for becoming active, the status label for another status, `done` before and after, or `note`. */
 function changeText(revision: Revision, previous: Revision | undefined, words: Dictionary): string {
@@ -367,12 +366,15 @@ function historyBlocks(ui: Table, task: Task, columns: number, words: Dictionary
   })
 }
 
-/** Task details: nothing in them is cut; this is where a note too long for its row is read. */
-function detailsView(ui: Table, tree: Tree, taskId: string, input: ThisSessionInput, actions: PaneActions) {
+/** What task details are drawn with, wherever they are opened from. */
+export type DetailsInput = Pick<ThisSessionInput, 'columns' | 'words' | 'now' | 'keyPrefix'>
+
+/** Task details: nothing in them is cut; this is where a note too long for its row is read. `close` is the back control's press. */
+export function taskDetails(ui: Table, tree: Tree, taskId: string, input: DetailsInput, close: () => void) {
   const { Box, Button, Text } = ui
   const { columns, words } = input
   const task = tree.tasks.find(item => item.id === taskId)
-  const back = <Button key={`${input.keyPrefix}back`} label={words.back} onPress={() => actions.closeDetails()} />
+  const back = <Button key={`${input.keyPrefix}back`} label={words.back} onPress={() => close()} />
   if (task === undefined) return [back]
   const measure = measureAll(tree.tasks).get(task.id)
   const status = task.status === 'retired' ? 'retired' : (measure?.status ?? task.status)
@@ -436,16 +438,16 @@ export function thisSession(ui: Table, input: ThisSessionInput, actions: PaneAct
   const shown = layoutOf(input)
   if (shown === 'trees')
     return treeList(ui, { trees: input.trees, lastPromptAt: input.lastPromptAt, now: input.now, columns: input.columns, words: input.words, keyPrefix: input.keyPrefix }, actions)
-  if (shown === 'details' && input.details !== null) return detailsView(ui, tree, input.details, input, actions)
+  if (shown === 'details' && input.details !== null) return taskDetails(ui, tree, input.details, input, () => actions.closeDetails())
   const view = treeView(tree, input.lastPromptAt)
   const top = [stateRow(ui, view, input, actions), overview(ui, view, input)]
   if (input.isInline) return [...top, ...narrowLeaves(ui, view, input, actions)]
   return [...top, tasksSection(ui, view, input, actions), recentSection(ui, input, tree, actions)]
 }
 
-export function tabs(ui: Table, tab: 'this' | 'all', words: Dictionary, columns: number, actions: PaneActions) {
+export function tabs(ui: Table, tab: TimelineView['tab'], words: Dictionary, columns: number, actions: PaneActions) {
   const { Box, Button, Text } = ui
-  // The tab shown in inverse colours, the other dimmed; the label stays each Button's name.
+  // The tab shown in inverse colours, the others dimmed; the label stays each Button's name.
   const face = (label: string, isShown: boolean) =>
     isShown ? (
       <Text inverse bold color="suggestion">
@@ -459,7 +461,10 @@ export function tabs(ui: Table, tab: 'this' | 'all', words: Dictionary, columns:
       <Button key="tab-this" plain hotkey="1" label={words.thisSession} onPress={() => actions.showTab('this')}>
         {face(words.thisSession, tab === 'this')}
       </Button>
-      <Button key="tab-all" plain hotkey="2" label={words.allSessions} onPress={() => actions.showTab('all')}>
+      <Button key="tab-reports" plain hotkey="2" label={words.reports} onPress={() => actions.showTab('reports')}>
+        {face(words.reports, tab === 'reports')}
+      </Button>
+      <Button key="tab-all" plain hotkey="3" label={words.allSessions} onPress={() => actions.showTab('all')}>
         {face(words.allSessions, tab === 'all')}
       </Button>
     </Box>

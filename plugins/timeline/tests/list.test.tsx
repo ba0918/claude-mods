@@ -28,6 +28,8 @@ function seedOther(world: World, sessionId: string, state: StoredFile['state'], 
   const file: StoredFile = {
     sessionId,
     trees: trees.filter(tree => tree !== undefined),
+    reports: [],
+    failed: [],
     selected: `tree-${sessionId}`,
     transcriptPath: null,
     transcriptSeen: false,

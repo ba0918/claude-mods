@@ -2,12 +2,24 @@
 // its host answer. Every kit test of a bound session installs it on its `on`.
 import { mock } from 'claude-code/testing'
 import type { MockClock } from 'claude-code/testing'
-import type { On, PermissionRequestDecision } from 'claude-code'
+import type { ModelCompleteInput, ModelCompleteResult, On, PermissionRequestDecision } from 'claude-code'
 
 export const CONFIG_DIR = '/config'
 export const PROJECT_DIR = '/work/project'
 
 export type ToolUseReply = { name: string; input?: unknown }
+
+/** How the engine answers a model call: a result, or `{ deny }`, which rejects the call as a refused model does. */
+export type ModelAnswer = ModelCompleteResult | { deny: string }
+
+/** What a model call costs in the tests: nothing. */
+export const NO_USAGE = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
+
+/** An answered model call with this text. */
+export const answered = (text: string): ModelCompleteResult => ({ isAnswered: true, text, usage: NO_USAGE })
+
+/** A summary the model could answer with: one progress sentence naming what it was asked about. */
+export const SUMMARY_TEXT = JSON.stringify({ progress: ['Worked on the tasks.'], uncertainties: [], userActions: [] })
 
 export type World = {
   clock: MockClock
@@ -40,6 +52,10 @@ export type World = {
   decidePermissions: (decision: PermissionRequestDecision | undefined) => void
   /** Tool uses the next `turn.step` response carries (none: a final answer). */
   respondWith: (toolUses: readonly ToolUseReply[]) => void
+  /** Every `$.model.complete` request that reached the engine, in order. */
+  modelCalls: ModelCompleteInput[]
+  /** How the engine answers each model call from now on (default: a valid summary at once). */
+  answerModel: (answer: (input: ModelCompleteInput) => ModelAnswer | Promise<ModelAnswer>) => void
 }
 
 export type WorldOptions = {
@@ -65,6 +81,7 @@ export function installWorld(on: On, options: WorldOptions = {}): World {
   let toolUses: readonly ToolUseReply[] = []
   let permissionDecision: PermissionRequestDecision | undefined
   let held: { suffix: string; released: Promise<boolean> } | undefined
+  let modelAnswer: (input: ModelCompleteInput) => ModelAnswer | Promise<ModelAnswer> = () => answered(SUMMARY_TEXT)
   const world: World = {
     clock,
     files,
@@ -108,7 +125,17 @@ export function installWorld(on: On, options: WorldOptions = {}): World {
     respondWith: uses => {
       toolUses = uses
     },
+    modelCalls: [],
+    answerModel: answer => {
+      modelAnswer = answer
+    },
   }
+
+  on('model.complete', async (_, e) => {
+    world.modelCalls.push(e)
+    const answer = await modelAnswer(e)
+    return 'deny' in answer ? answer : { value: answer }
+  })
 
   on('fs.read', (_, e) => {
     const text = files.get(e.path)

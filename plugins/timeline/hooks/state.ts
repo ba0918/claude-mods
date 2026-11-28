@@ -18,8 +18,19 @@ const activityAtom = atom(
 const storageNoticeAtom = atom({ plugin: 'timeline', key: 'isStorageNoticePending' } as const, false)
 const othersAtom = atom({ plugin: 'timeline', key: 'others' } as const, [])
 /** What the pane shows before any press, and again once another session id is bound. */
-export const initialView: TimelineView = { tab: 'this', viewedTree: null, isTreeListOpen: false, groups: {}, details: null, viewedSession: null }
-const viewAtom = atom({ plugin: 'timeline', key: 'view' } as const, initialView)
+export const initialView: TimelineView = {
+  tab: 'this',
+  report: null,
+  reportFrom: null,
+  reportTask: null,
+  viewedTree: null,
+  isTreeListOpen: false,
+  groups: {},
+  details: null,
+  viewedSession: null,
+}
+// The shape names the view's form, so a value an earlier version kept, without the report fields, reads as the initial view.
+const viewAtom = atom({ plugin: 'timeline', key: 'view' } as const, initialView, { shape: 'view-with-reports' })
 
 const motionAtom = atom({ plugin: 'timeline', key: 'motion' } as const, null)
 

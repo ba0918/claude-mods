@@ -11,9 +11,11 @@ import type { Dictionary } from './look'
 import { layoutOf, tabs, thisSession } from './pane'
 import type { PaneActions } from './pane'
 import type { Table } from './pieces'
+import { reportsTab } from './reports'
+import type { ReportActions } from './reports'
 import type { TimelineRecord, TimelineView } from '../../types'
 
-export type PanelActions = PaneActions & {
+export type PanelActions = PaneActions & ReportActions & {
   openSession: (sessionId: string) => void
   closeSession: () => void
 }
@@ -28,6 +30,8 @@ export type PanelInput = {
   columns: number
   isInline: boolean
   words: Dictionary
+  /** Whether the setting `reports` is on. */
+  isReportsOn: boolean
   /** The motion's frame while this session's turn runs; never applied to another session's view. */
   frame?: number
 }
@@ -93,7 +97,13 @@ export function paneTree(ui: Table, input: PanelInput, actions: PanelActions) {
       ? allSessions(ui, input, actions)
       : input.record === null
         ? [storageLine(ui, input.words, input.columns)]
-        : layout(ui, input, actions, input.record, '', input.frame)
+        : input.view.tab === 'reports'
+          ? reportsTab(
+              ui,
+              { record: input.record, now: input.now, view: input.view, columns: input.columns, isInline: input.isInline, words: input.words, isOn: input.isReportsOn },
+              actions,
+            )
+          : layout(ui, input, actions, input.record, '', input.frame)
   return (
     <Box flexDirection="column" paddingX={1}>
       {body}
