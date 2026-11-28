@@ -119,6 +119,37 @@ export function cutToCells(text: string, width: number): string {
 }
 
 /**
+ * The whole text as lines of at most `width` cells, the first of at most
+ * `firstWidth`: broken at spaces, a word wider than its line broken between
+ * characters, and a new line at every line break. Nothing of the text is
+ * dropped but the spaces at a wrap point and at the end of a line.
+ */
+export function wrapToCells(text: string, width: number, firstWidth = width): string[] {
+  const lines: string[] = []
+  const room = () => Math.max(1, lines.length === 0 ? firstWidth : width)
+  for (const paragraph of text.split('\n')) {
+    let line = ''
+    // Set at a wrap point, so the spaces there are dropped and a paragraph's own indentation is kept.
+    let isWrapped = false
+    const flush = (wraps: boolean) => {
+      lines.push(line.trimEnd())
+      line = ''
+      isWrapped = wraps
+    }
+    for (const word of paragraph.split(/(?<= )/)) {
+      if (line.trim() !== '' && cellWidth(line + word.trimEnd()) > room()) flush(true)
+      for (const char of word) {
+        if (line !== '' && char !== ' ' && cellWidth(line + char) > room()) flush(true)
+        if (line === '' && char === ' ' && isWrapped) continue
+        line += char
+      }
+    }
+    flush(false)
+  }
+  return text === '' ? [] : lines
+}
+
+/**
  * A line of a title, figures after it and a trailing title, fitted to `width`
  * cells. The figures are kept whole. The title is cut first, down to `floor`
  * cells; then the trailing title, `separator` included, is cut, or dropped when

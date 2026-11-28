@@ -178,7 +178,6 @@ export const register: Register = (on, options) => {
       showTree: treeId => void changeView($, value => ({ ...value, viewedTree: treeId, isTreeListOpen: false, details: null })),
       openTrees: () => void changeView($, value => ({ ...value, isTreeListOpen: true, details: null })),
       closeTrees: () => void changeView($, value => ({ ...value, isTreeListOpen: false })),
-      openPlan: () => void changeView($, value => ({ ...value, isPlanOpen: true })),
       toggleGroup: (treeId, taskId, isOpen) =>
         void changeView($, value => ({ ...value, groups: { ...value.groups, [treeId]: { ...value.groups[treeId], [taskId]: isOpen } } })),
       openDetails: taskId => void changeView($, value => ({ ...value, details: taskId })),

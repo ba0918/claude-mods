@@ -47,13 +47,11 @@ async function barIcon($: Engine, surface: (typeof SURFACES)[number]): Promise<s
   return text.slice(0, 1)
 }
 
-/** The icons in front of the active leaf's rows in the pane: the Now row and the plan row. */
+/** The icon in front of the active leaf's row in the pane's Tasks section. */
 async function paneIcons($: Engine, surface: (typeof SURFACES)[number]): Promise<string[]> {
   const ui = await $.ui.mount({ plugin: 'timeline', surface, component: 'Pane', requestId: PANE_ID, props: PANE_PROPS as never })
-  const plan = (await ui.findAll({ type: 'Button', text: /branch/ }))[0]
-  if (plan?.key !== undefined) await ui.press({ key: plan.key })
   const rows = await ui.findAll({ type: 'Button', text: /Retry on expiry/ })
-  const icons = rows.filter(row => /^(now|leaf):/.test(row.key ?? '')).map(row => row.text.replace(/^[│└ ]+/, '').slice(0, 1))
+  const icons = rows.filter(row => /^leaf:/.test(row.key ?? '')).map(row => row.text.replace(/^[│└ ]+/, '').slice(0, 1))
   await ui.unmount()
   return icons
 }
@@ -81,13 +79,15 @@ describe('motion', () => {
       const later = await barIcon($, surface)
       expect(workingFrames).toContain(later)
       expect(later).not.toBe(first)
-      for (const icon of await paneIcons($, surface)) expect(workingFrames).toContain(icon)
+      const icons = await paneIcons($, surface)
+      expect(icons).toHaveLength(1)
+      for (const icon of icons) expect(workingFrames).toContain(icon)
     }
     await $.turn.complete({ turnId: 't1', reason: 'completed' } as never)
     await world.clock.advance(3 * FRAME_MS)
     for (const surface of SURFACES) {
       expect(await barIcon($, surface)).toBe(taskIcons.active.icon)
-      expect(await paneIcons($, surface)).toEqual([taskIcons.active.icon, taskIcons.active.icon])
+      expect(await paneIcons($, surface)).toEqual([taskIcons.active.icon])
     }
   })
 
@@ -99,7 +99,7 @@ describe('motion', () => {
       await world.clock.advance(3 * FRAME_MS)
       for (const surface of SURFACES) {
         expect(await barIcon($, surface)).toBe(taskIcons.active.icon)
-        expect(await paneIcons($, surface)).toEqual([taskIcons.active.icon, taskIcons.active.icon])
+        expect(await paneIcons($, surface)).toEqual([taskIcons.active.icon])
       }
     }
   })

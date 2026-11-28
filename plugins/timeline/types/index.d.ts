@@ -93,7 +93,6 @@ export type TimelineView = {
   tab: 'this' | 'all'
   viewedTree: string | null
   isTreeListOpen: boolean
-  isPlanOpen: boolean
   groups: Readonly<Record<string, Readonly<Record<string, boolean>>>>
   details: string | null
   /** Another session shown read-only from the session list. */

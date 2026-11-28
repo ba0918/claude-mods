@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'claude-code/testing'
-import { GAP, alignRight, cellWidth, cutToCells, roomLeft } from '../hooks/view/cells'
+import { GAP, alignRight, cellWidth, cutToCells, roomLeft, wrapToCells } from '../hooks/view/cells'
 
 describe('cell width', () => {
   test('ASCII and the glyphs the views draw take one cell each', () => {
@@ -68,5 +68,33 @@ describe('columns', () => {
     expect(roomLeft(58, 10, 0)).toBe(48)
     expect(roomLeft(58, 10, 9)).toBe(58 - 10 - 9 - GAP)
     expect(roomLeft(10, 10, 9)).toBe(1)
+  })
+})
+
+describe('wrapping to a width', () => {
+  test('text is wrapped at spaces, each line no wider than the width, and nothing is lost', () => {
+    const lines = wrapToCells('Approved in review and merged. 224 tests pass on main.', 20)
+    expect(lines).toEqual(['Approved in review', 'and merged. 224', 'tests pass on main.'])
+  })
+
+  test('the first line can be given its own width', () => {
+    expect(wrapToCells('one two three four', 10, 4)).toEqual(['one', 'two three', 'four'])
+  })
+
+  test('a word longer than the width is broken, and a wide character is never split', () => {
+    expect(wrapToCells('abcdefghij', 4)).toEqual(['abcd', 'efgh', 'ij'])
+    const lines = wrapToCells('トークンの有効期限が切れた', 5)
+    for (const line of lines) expect(cellWidth(line)).toBeLessThanOrEqual(5)
+    expect(lines.join('')).toBe('トークンの有効期限が切れた')
+  })
+
+  test('a line break in the text starts a new line, and empty text is no line', () => {
+    expect(wrapToCells('first\nsecond', 20)).toEqual(['first', 'second'])
+    expect(wrapToCells('', 20)).toEqual([])
+  })
+
+  test('the indentation of a line after a line break is kept; the spaces at a wrap point are dropped', () => {
+    expect(wrapToCells('List:\n  - one\n  - two', 20)).toEqual(['List:', '  - one', '  - two'])
+    expect(wrapToCells('aaa   bbb', 4)).toEqual(['aaa', 'bbb'])
   })
 })

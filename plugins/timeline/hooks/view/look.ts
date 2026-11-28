@@ -36,26 +36,36 @@ export type Dictionary = {
   status: Record<Status, string>
   /** The session state badge's labels. */
   sessionState: Record<SessionState, string>
-  now: string
-  trail: string
-  plan: string
+  /** The heading of the pane's tree. */
+  tasksHeading: string
+  /** The heading of the newest changes. */
+  recent: string
+  /** In the overview, after how many leaves are done of how many. */
+  tasksDone: string
+  /** The headings of a task's note in its details, by its status: neither done nor blocked, done, blocked. */
+  nowNote: string
+  result: string
+  blockedOn: string
   isNew: string
-  /** A trail entry's right value for a task that became active. */
+  /** What happened when a pending task became active. */
   started: string
-  /** A trail entry for the tasks one batch created. */
-  tasksAdded: (count: number) => string
+  /** What happened when any other task became active. */
+  resumed: string
+  /** What happened in a revision that changed neither status nor done. */
+  noteChange: string
+  /** In task details, before the time a task that never became active was created. */
+  created: string
+  /** In task details, the number of a task's revisions. */
+  updates: (count: number) => string
   thisSession: string
   allSessions: string
   others: string
   /** The tag on the current session in the session list. */
   thisSessionTag: string
   storageUnavailable: string
-  tasks: (count: number) => string
-  branches: (count: number) => string
   more: (count: number) => string
   back: string
   description: string
-  note: string
   details: string
   history: string
   /** The tree list's heading. */
@@ -81,23 +91,26 @@ function duration(ms: number, units: { d: string; h: string; m: string }): strin
 const en: Dictionary = {
   status: { done: 'done', active: 'active', pending: 'pending', blocked: 'blocked', paused: 'paused', retired: 'retired' },
   sessionState: { running: 'running', 'awaiting-input': 'awaiting input', 'awaiting-permission': 'awaiting permission', 'all-done': 'all done' },
-  now: 'Now',
-  trail: 'Trail',
-  plan: 'Plan',
+  tasksHeading: 'Tasks',
+  recent: 'Recent',
+  tasksDone: 'tasks done',
+  nowNote: 'Now',
+  result: 'Result',
+  blockedOn: 'Blocked on',
   isNew: 'new',
   started: 'started',
-  tasksAdded: count => `${count} ${count === 1 ? 'task' : 'tasks'} added`,
+  resumed: 'resumed',
+  noteChange: 'note',
+  created: 'created',
+  updates: count => `${count} ${count === 1 ? 'update' : 'updates'}`,
   thisSession: 'This session',
   allSessions: 'All sessions',
   others: 'others',
   thisSessionTag: 'this session',
   storageUnavailable: 'timeline: storage for this session cannot be read',
-  tasks: count => `${count} ${count === 1 ? 'task' : 'tasks'}`,
-  branches: count => `${count} ${count === 1 ? 'branch' : 'branches'}`,
   more: count => `${count} more`,
   back: 'Back',
   description: 'Description',
-  note: 'Note',
   details: 'Details',
   history: 'History',
   trees: 'Trees',
@@ -112,23 +125,26 @@ const en: Dictionary = {
 const ja: Dictionary = {
   status: { done: '完了', active: '作業中', pending: '未着手', blocked: '待ち', paused: '一時停止', retired: '取りやめ' },
   sessionState: { running: '実行中', 'awaiting-input': '入力待ち', 'awaiting-permission': '許可待ち', 'all-done': '全タスク完了' },
-  now: 'いま',
-  trail: '経緯',
-  plan: '計画',
+  tasksHeading: 'タスク',
+  recent: '最近の変更',
+  tasksDone: 'タスク完了',
+  nowNote: 'いまの状況',
+  result: '結果',
+  blockedOn: '待っている理由',
   isNew: '新着',
   started: '開始',
-  tasksAdded: count => `${count} 件のタスクを追加`,
+  resumed: '再開',
+  noteChange: 'メモの更新',
+  created: '作成',
+  updates: count => `更新 ${count} 回`,
   thisSession: 'このセッション',
   allSessions: '全セッション',
   others: 'ほか',
   thisSessionTag: 'このセッション',
   storageUnavailable: 'timeline: このセッションの保存ファイルを読めません',
-  tasks: count => `${count} タスク`,
-  branches: count => `${count} つの枝`,
   more: count => `ほか ${count} 件`,
   back: '戻る',
   description: '説明',
-  note: 'メモ',
   details: '詳細',
   history: '履歴',
   trees: 'ツリー',

@@ -1,14 +1,14 @@
-// The pane's This session view: docked, narrow, the plan and task details.
+// The pane's This session view: docked, narrow, and task details.
 import type { RenderChildren } from 'claude-code'
 
 import { measureAll } from '../model/tasks'
-import type { Revision, Task, Tree } from '../model/tasks'
+import type { Measure, Revision, Status, Task, Tree } from '../model/tasks'
 import type { SessionState } from '../model/stored'
 import type { Dictionary } from './look'
 import { activeLook, newIcon, percent, sessionIcons, taskIcons } from './look'
-import { changesStatusOrDone, trailOf, treeView, valueText } from './derive'
-import type { TreeView } from './derive'
-import { GAP, alignRight, cellWidth, cutToCells, roomLeft } from './cells'
+import { changesOf, doneText, treeView } from './derive'
+import type { Change, TreeView } from './derive'
+import { GAP, alignRight, cellWidth, cutToCells, roomLeft, wrapToCells } from './cells'
 import { PERCENT_CELLS, SMALL_BAR_CELLS, heading, icon, progressBar, smallBar, tableRow } from './pieces'
 import { treeList } from './trees'
 import type { Table } from './pieces'
@@ -18,7 +18,6 @@ export type PaneActions = {
   showTree: (treeId: string) => void
   openTrees: () => void
   closeTrees: () => void
-  openPlan: () => void
   toggleGroup: (treeId: string, taskId: string, isOpen: boolean) => void
   openDetails: (taskId: string) => void
   closeDetails: () => void
@@ -34,7 +33,7 @@ export type ThisSessionInput = {
   lastPromptAt: number | null
   /** Whether the tree list is open; drawn only while the session has more than one tree. */
   isTreeListOpen: boolean
-  isPlanOpen: boolean
+  /** The groups the person closed or opened; a group not in it is open. */
   groups: Readonly<Record<string, boolean>>
   details: string | null
   now: number
@@ -47,169 +46,43 @@ export type ThisSessionInput = {
   frame?: number
 }
 
-const TRAIL_SHOWN = 100
+/** How many changes the Recent section shows. */
+const RECENT_SHOWN = 5
+/** The cells the overview's border and its padding take from a row, both sides together. */
+const BORDER_CELLS = 4
+/** Between the parts of a line laid out without columns, as the bar separates its parts: never `·`, the pending icon. */
+const SEPARATOR = ' '.repeat(GAP)
 
 function clock(at: number): string {
   const date = new Date(at)
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
-/** The Now section: each active leaf, then each blocked one, as a title row and the note under it. */
-function nowSection(ui: Table, view: TreeView, input: ThisSessionInput, actions: PaneActions) {
-  const { Box, Button, Text } = ui
-  const tasks = [...view.active, ...view.blocked]
-  if (tasks.length === 0) return null
-  const values = tasks.map(task => valueText(task, input.words.status) ?? '')
-  // One right column for the section, as wide as its widest value.
-  const right = Math.max(0, ...values.map(cellWidth))
-  return [
-    heading(ui, input.words.now, input.columns),
-    ...tasks.map((task, index) => {
-      const look = task.status === 'active' ? activeLook(input.frame) : taskIcons[task.status]
-      const isBlocked = task.status === 'blocked'
-      const indent = cellWidth(`${look.icon} `)
-      const value = values[index] ?? ''
-      return (
-        <Box flexDirection="column" width={input.columns}>
-          {tableRow(
-            ui,
-            input.columns,
-            <Button key={`${input.keyPrefix}now:${task.id}`} plain onPress={() => actions.openDetails(task.id)}>
-              {icon(ui, look)} <Text bold color={isBlocked ? 'warning' : undefined}>{cutToCells(task.title, roomLeft(input.columns, indent, right))}</Text>
-            </Button>,
-            value !== '' && (
-              <Text color={look.color} bold>
-                {alignRight(value, right)}
-              </Text>
-            ),
-          )}
-          {task.note !== '' && (
-            <Text wrap="truncate-end" color={isBlocked ? 'warning' : undefined} dimColor={!isBlocked}>
-              {' '.repeat(indent)}
-              {cutToCells(task.note, input.columns - indent)}
-            </Text>
-          )}
-        </Box>
-      )
-    }),
-  ]
-}
-
+/** What a revision did: `started` or `resumed` for becoming active, the status label for another status, `done` before and after, or `note`. */
 function changeText(revision: Revision, previous: Revision | undefined, words: Dictionary): string {
-  if (previous === undefined || previous.status !== revision.status)
-    return revision.status === 'active' ? words.started : words.status[revision.status]
-  return `${previous.done[0]}/${previous.done[1]} → ${revision.done[0]}/${revision.done[1]}`
+  if (previous === undefined || previous.status !== revision.status) {
+    if (revision.status !== 'active') return words.status[revision.status]
+    return previous === undefined || previous.status === 'pending' ? words.started : words.resumed
+  }
+  if (previous.done[0] !== revision.done[0] || previous.done[1] !== revision.done[1])
+    return `${previous.done[0]}/${previous.done[1]} → ${revision.done[0]}/${revision.done[1]}`
+  return words.noteChange
 }
 
-/** One revision as a table row, laid out alike in the trail and in task details. */
-type RevisionRowInput = {
-  columns: number
-  revision: Revision
-  /** What happened, drawn at the right in `changeWidth` cells; empty, nothing is drawn there. */
-  change: string
-  changeWidth: number
-  isDim: boolean
-  isBold: boolean
-  /** The one cell in front of the row and its note; absent, the row starts at the time. */
-  mark?: () => RenderChildren
-  /** What a press asks for; absent, the row is not pressable. */
-  press?: { key: string; onPress: () => void }
+/** A leaf's value at its right in the Tasks section and in task details: its status label, then its done figures when it is not done and they are not `[0, 1]`. */
+function statusText(task: Pick<Task, 'done'> & { status: Status }, words: Dictionary): string {
+  const figures = task.status === 'done' ? undefined : doneText(task)
+  return figures === undefined ? words.status[task.status] : `${words.status[task.status]} ${figures}`
 }
 
-/** The time, the icon of the status after the change, the title, and the change at the right; the note on the line under it, from the cell the title starts at. */
-function revisionRow(ui: Table, row: RevisionRowInput) {
-  const { Box, Button, Text } = ui
-  const { revision, isDim } = row
-  const time = `${clock(revision.at)} `
-  const look = taskIcons[revision.status]
-  const lead = row.mark === undefined ? 0 : 1
-  const indent = lead + cellWidth(`${time}${look.icon} `)
-  const parts = [
-    row.mark?.(),
-    <Text dimColor>{time}</Text>,
-    isDim ? <Text dimColor>{look.icon}</Text> : icon(ui, look),
-    ' ',
-    <Text bold={row.isBold && !isDim} dimColor={isDim}>
-      {cutToCells(revision.title, roomLeft(row.columns, indent, row.changeWidth))}
-    </Text>,
-  ]
-  return (
-    <Box flexDirection="column" width={row.columns}>
-      {tableRow(
-        ui,
-        row.columns,
-        row.press === undefined ? (
-          <Text wrap="truncate-end">{parts}</Text>
-        ) : (
-          <Button key={row.press.key} plain onPress={row.press.onPress}>
-            {parts}
-          </Button>
-        ),
-        row.change !== '' && (
-          <Text color={isDim ? undefined : look.color} dimColor={isDim || look.color === undefined}>
-            {alignRight(row.change, row.changeWidth)}
-          </Text>
-        ),
-      )}
-      {revision.note !== '' && (
-        <Text wrap="truncate-end">
-          {row.mark?.()}
-          <Text dimColor>
-            {' '.repeat(indent - lead)}
-            {cutToCells(revision.note, row.columns - indent)}
-          </Text>
-        </Text>
-      )}
-    </Box>
-  )
-}
+/** `guide`: the guide lines in front of the row; `below`: what continues them on a line under the row. */
+type TreeRow = { task: Task; guide: string; below: string } & ({ kind: 'group'; isOpen: boolean; children: number } | { kind: 'leaf' })
 
-function trailSection(ui: Table, input: ThisSessionInput, tree: Tree, actions: PaneActions) {
-  const { Text } = ui
-  const entries = trailOf(tree, input.lastPromptAt)
-  if (entries.length === 0) return null
-  const fresh = entries.filter(entry => entry.isNew).length
-  const shown = entries.slice(0, TRAIL_SHOWN)
-  const changeOf = (entry: (typeof shown)[number]) => (entry.kind === 'change' ? changeText(entry.revision, entry.previous, input.words) : '')
-  // One right column for every entry, as wide as the widest change, so every change ends at one cell.
-  const changeWidth = Math.max(0, ...shown.map(entry => cellWidth(changeOf(entry))))
-  const markOf = (isNew: boolean) => (isNew ? <Text color={newIcon.color}>▌</Text> : <Text> </Text>)
-  return [
-    heading(ui, input.words.trail, input.columns, fresh > 0 ? { text: `${input.words.isNew} ${fresh}`, color: newIcon.color } : undefined),
-    ...shown.map(entry => {
-      if (entry.kind === 'added')
-        return (
-          <Text wrap="truncate-end">
-            {markOf(entry.isNew)}
-            <Text dimColor>{cutToCells(`${clock(entry.at)}  + ${input.words.tasksAdded(entry.count)}`, input.columns - 1)}</Text>
-          </Text>
-        )
-      const { task, revision, isNew, isLatest, index } = entry
-      return revisionRow(ui, {
-        columns: input.columns,
-        revision,
-        change: changeOf(entry),
-        changeWidth,
-        isDim: !isLatest,
-        isBold: isNew,
-        mark: () => markOf(isNew),
-        press: { key: `${input.keyPrefix}trail:${task.id}:${index}`, onPress: () => actions.openDetails(task.id) },
-      })
-    }),
-  ]
-}
-
-/** `guide`: the guide lines in front of the row, one column per level below the top. */
-type PlanRow = { task: Task; guide: string } & ({ kind: 'group'; isOpen: boolean; children: number } | { kind: 'leaf'; value: string | undefined })
-
-function planRows(ui: Table, tree: Tree, input: ThisSessionInput, actions: PaneActions) {
-  const { Button, Text } = ui
-  const measures = measureAll(tree.tasks)
+/** The tree's rows in order, every group open unless the person closed it; retired tasks left out. */
+function treeRows(tree: Tree, groups: Readonly<Record<string, boolean>>): TreeRow[] {
   const live = tree.tasks.filter(task => task.status !== 'retired')
   const childrenOf = (id: string | null) => live.filter(task => task.parent === id)
-  const hasHotLeafBelow = (id: string): boolean =>
-    childrenOf(id).some(child => (childrenOf(child.id).length > 0 ? hasHotLeafBelow(child.id) : child.status === 'active' || child.status === 'blocked'))
-  const shown: PlanRow[] = []
+  const rows: TreeRow[] = []
   // A child's guide is `│` with more siblings after it, `└` for the last; below it, its column goes on as `│` or blank.
   const visit = (parent: string | null, above: string) => {
     const children = childrenOf(parent)
@@ -219,118 +92,166 @@ function planRows(ui: Table, tree: Tree, input: ThisSessionInput, actions: PaneA
       const below = parent === null ? '' : `${above}${isLast ? ' ' : '│'} `
       const count = childrenOf(task.id).length
       if (count > 0) {
-        const isOpen = input.groups[task.id] ?? hasHotLeafBelow(task.id)
-        shown.push({ kind: 'group', task, guide, isOpen, children: count })
+        const isOpen = groups[task.id] ?? true
+        rows.push({ kind: 'group', task, guide, below, isOpen, children: count })
         if (isOpen) visit(task.id, below)
-      } else shown.push({ kind: 'leaf', task, guide, value: valueText(task, input.words.status) })
+      } else rows.push({ kind: 'leaf', task, guide, below })
     })
   }
   visit(null, '')
-  // One right column for every row: group bars start at one cell, leaves' done ends at the edge.
-  const right = Math.max(0, ...shown.map(row => (row.kind === 'group' ? SMALL_BAR_CELLS : cellWidth(row.value ?? ''))))
-  return shown.map((row): RenderChildren => {
-    const pad = row.guide
-    const guide = <Text dimColor>{pad}</Text>
-    const { task } = row
-    if (row.kind === 'group') {
-      const measure = measures.get(task.id)
-      const turn = row.isOpen ? '▾ ' : '▸ '
-      const count = row.isOpen ? '' : `  ${row.children}`
-      const title = cutToCells(task.title, roomLeft(input.columns, cellWidth(pad + turn + count), right))
-      return tableRow(
+  return rows
+}
+
+/**
+ * A leaf row: icon and title, its status at the right in `right` cells; under an
+ * active or blocked leaf its note, one row, from the cell its title starts at.
+ */
+function leafBlock(ui: Table, row: TreeRow, right: number, input: ThisSessionInput, actions: PaneActions) {
+  const { Box, Button, Text } = ui
+  const { task } = row
+  const look = task.status === 'active' ? activeLook(input.frame) : taskIcons[task.status]
+  const isActive = task.status === 'active'
+  const isBlocked = task.status === 'blocked'
+  const isDone = task.status === 'done'
+  const color = isBlocked ? 'warning' : undefined
+  const lead = cellWidth(`${row.guide}${look.icon} `)
+  const title = cutToCells(task.title, roomLeft(input.columns, lead, right))
+  const hasNote = (isActive || isBlocked) && task.note !== ''
+  return (
+    <Box flexDirection="column" width={input.columns}>
+      {tableRow(
         ui,
         input.columns,
-        <Button key={`${input.keyPrefix}group:${task.id}`} plain onPress={() => actions.toggleGroup(tree.id, task.id, !row.isOpen)}>
-          {guide}
-          <Text dimColor>{turn}</Text>
-          <Text bold={row.isOpen}>{title}</Text>
-          {count !== '' && <Text dimColor>{count}</Text>}
+        <Button key={`${input.keyPrefix}leaf:${task.id}`} plain onPress={() => actions.openDetails(task.id)}>
+          <Text dimColor>{row.guide}</Text>
+          {isDone ? <Text dimColor>{look.icon}</Text> : icon(ui, look)}{' '}
+          <Text bold={isActive} color={color} dimColor={isDone}>
+            {title}
+          </Text>
         </Button>,
-        <Text>
-          {' '.repeat(right - SMALL_BAR_CELLS)}
-          {smallBar(ui, measure?.parts ?? { done: 0, active: 0, blocked: 0, rest: 1 }, percent(measure?.progress ?? 0, measure?.status === 'done'))}
+        <Text color={isDone ? undefined : look.color} dimColor={isDone || look.color === undefined}>
+          {alignRight(statusText(task, input.words), right)}
         </Text>,
-      )
-    }
-    const look = task.status === 'active' ? activeLook(input.frame) : taskIcons[task.status]
-    const title = cutToCells(task.title, roomLeft(input.columns, cellWidth(`${pad}${look.icon} `), right))
-    return tableRow(
-      ui,
-      input.columns,
-      <Button key={`${input.keyPrefix}leaf:${task.id}`} plain onPress={() => actions.openDetails(task.id)}>
-        {guide}
-        {icon(ui, look)} <Text>{title}</Text>
-      </Button>,
-      row.value !== undefined && <Text dimColor>{alignRight(row.value, right)}</Text>,
-    )
-  })
+      )}
+      {hasNote && (
+        <Text wrap="truncate-end">
+          <Text dimColor>{row.below}</Text>
+          <Text color={color} dimColor={!isBlocked}>
+            {' '.repeat(lead - cellWidth(row.below))}
+            {cutToCells(task.note, input.columns - lead)}
+          </Text>
+        </Text>
+      )}
+    </Box>
+  )
 }
 
-function planSection(ui: Table, view: TreeView, input: ThisSessionInput, actions: PaneActions) {
+/** A group row: the turn mark, the title, its number of children when closed, and a small bar at the right in `right` cells. */
+function groupRow(ui: Table, row: TreeRow & { kind: 'group' }, right: number, measure: Measure | undefined, tree: Tree, input: ThisSessionInput, actions: PaneActions) {
   const { Button, Text } = ui
-  const tops = view.tree.tasks.filter(task => task.status !== 'retired' && task.parent === null)
-  if (tops.length === 0) return null
+  const { task } = row
+  const turn = row.isOpen ? '▾ ' : '▸ '
+  const count = row.isOpen ? '' : `  ${row.children}`
+  const title = cutToCells(task.title, roomLeft(input.columns, cellWidth(row.guide + turn + count), right))
+  return tableRow(
+    ui,
+    input.columns,
+    <Button key={`${input.keyPrefix}group:${task.id}`} plain onPress={() => actions.toggleGroup(tree.id, task.id, !row.isOpen)}>
+      <Text dimColor>{row.guide}</Text>
+      <Text dimColor>{turn}</Text>
+      <Text bold={row.isOpen}>{title}</Text>
+      {count !== '' && <Text dimColor>{count}</Text>}
+    </Button>,
+    <Text>
+      {' '.repeat(right - SMALL_BAR_CELLS)}
+      {smallBar(ui, measure?.parts ?? { done: 0, active: 0, blocked: 0, rest: 1 }, percent(measure?.progress ?? 0, measure?.status === 'done'))}
+    </Text>,
+  )
+}
+
+/** One right column for the rows, as wide as the widest value, so every value ends at one cell and every small bar starts at one. */
+function rightColumn(rows: readonly TreeRow[], words: Dictionary): number {
+  return Math.max(0, ...rows.map(row => (row.kind === 'group' ? SMALL_BAR_CELLS : cellWidth(statusText(row.task, words)))))
+}
+
+/** The Tasks section: the tree, its heading with the number of leaves. */
+function tasksSection(ui: Table, view: TreeView, input: ThisSessionInput, actions: PaneActions) {
+  const rows = treeRows(view.tree, input.groups)
+  if (rows.length === 0) return null
+  const right = rightColumn(rows, input.words)
+  const measures = measureAll(view.tree.tasks)
   return [
-    heading(ui, input.words.plan, input.columns, { text: input.words.tasks(view.leaves.length) }),
-    ...(input.isPlanOpen
-      ? planRows(ui, view.tree, input, actions)
-      : [
-          <Button key={`${input.keyPrefix}plan`} plain onPress={() => actions.openPlan()}>
-            <Text dimColor>▸ </Text>
-            <Text>{input.words.branches(tops.length)}</Text>
-          </Button>,
-        ]),
+    heading(ui, input.words.tasksHeading, input.columns, { text: String(view.leaves.length) }),
+    ...rows.map(row => (row.kind === 'group' ? groupRow(ui, row, right, measures.get(row.task.id), view.tree, input, actions) : leafBlock(ui, row, right, input, actions))),
   ]
 }
 
-function countsRow(ui: Table, view: TreeView, words: Dictionary) {
-  const { Text } = ui
-  const part = (status: 'done' | 'active' | 'pending' | 'blocked' | 'paused') => (
-    <Text>
-      {icon(ui, taskIcons[status])} <Text dimColor={status === 'pending'}>{words.status[status]} {view.counts[status]}</Text>
-      <Text>{'   '}</Text>
-    </Text>
-  )
-  return (
-    <Text wrap="truncate-end">
-      {part('done')}
-      {part('active')}
-      {part('pending')}
-      {part('blocked')}
-      {view.counts.paused > 0 && part('paused')}
-    </Text>
+/** Narrow: the active and blocked leaves in tree order, drawn as the Tasks section draws them, without guide lines or groups. */
+function narrowLeaves(ui: Table, view: TreeView, input: ThisSessionInput, actions: PaneActions) {
+  const rows = treeRows(view.tree, {})
+    .filter(row => row.kind === 'leaf' && (row.task.status === 'active' || row.task.status === 'blocked'))
+    .map(row => ({ ...row, guide: '', below: '' }))
+  const right = rightColumn(rows, input.words)
+  return rows.map(row => leafBlock(ui, row, right, input, actions))
+}
+
+/** One change as a table row: the new-change rule, the time, the icon of the status after it, the title, and what happened at the right. */
+function recentRow(ui: Table, change: Change, text: string, width: number, input: ThisSessionInput, actions: PaneActions) {
+  const { Button, Text } = ui
+  const { revision, isNew } = change
+  const isDim = !change.isLatest
+  const time = `${clock(revision.at)} `
+  const look = taskIcons[revision.status]
+  const lead = 1 + cellWidth(`${time}${look.icon} `)
+  return tableRow(
+    ui,
+    input.columns,
+    <Button key={`${input.keyPrefix}recent:${change.task.id}:${change.index}`} plain onPress={() => actions.openDetails(change.task.id)}>
+      {isNew ? <Text color={newIcon.color}>▌</Text> : <Text> </Text>}
+      <Text dimColor>{time}</Text>
+      {isDim ? <Text dimColor>{look.icon}</Text> : icon(ui, look)}{' '}
+      <Text bold={isNew && !isDim} dimColor={isDim}>
+        {cutToCells(revision.title, roomLeft(input.columns, lead, width))}
+      </Text>
+    </Button>,
+    <Text color={isDim ? undefined : look.color} dimColor={isDim || look.color === undefined}>
+      {alignRight(text, width)}
+    </Text>,
   )
 }
 
-/** The state badge; at its right, with more than one tree, which one is drawn and how many (pressed: the tree list), then the time since the tree was created; the title. */
-function header(ui: Table, view: TreeView, input: ThisSessionInput, actions: PaneActions) {
-  const { Box, Button, Text } = ui
+/** The Recent section: the newest changes; the heading counts every new change, also those not shown. */
+function recentSection(ui: Table, input: ThisSessionInput, tree: Tree, actions: PaneActions) {
+  const changes = changesOf(tree, input.lastPromptAt)
+  if (changes.length === 0) return null
+  const fresh = changes.filter(change => change.isNew).length
+  const shown = changes.slice(0, RECENT_SHOWN).map(change => ({ change, text: changeText(change.revision, change.previous, input.words) }))
+  // One right column for every row, as wide as the widest change, so every change ends at one cell.
+  const width = Math.max(0, ...shown.map(({ text }) => cellWidth(text)))
+  return [
+    heading(ui, input.words.recent, input.columns, fresh > 0 ? { text: `${input.words.isNew} ${fresh}`, color: newIcon.color } : undefined),
+    ...shown.map(({ change, text }) => recentRow(ui, change, text, width, input, actions)),
+  ]
+}
+
+/** The state badge; at its right, with more than one tree, which one is drawn and how many (pressed: the tree list). */
+function stateRow(ui: Table, view: TreeView, input: ThisSessionInput, actions: PaneActions) {
+  const { Button, Text } = ui
   const look = sessionIcons[input.state]
-  const elapsed = <Text dimColor>{input.words.elapsed(input.now - view.tree.createdAt)}</Text>
   // The count is the drawn tree's place in the order the trees were created.
   const count = `${input.trees.findIndex(tree => tree.id === view.tree.id) + 1}/${input.trees.length}`
-  return [
-    tableRow(
-      ui,
-      input.columns,
-      <Text inverse bold color={look.color}>
-        {` ${look.icon} ${input.words.sessionState[input.state]} `}
-      </Text>,
-      input.trees.length > 1 ? (
-        <Box gap={GAP}>
-          <Button key={`${input.keyPrefix}trees`} plain onPress={() => actions.openTrees()}>
-            <Text>{count}</Text>
-          </Button>
-          {elapsed}
-        </Box>
-      ) : (
-        elapsed
-      ),
-    ),
-    <Text bold wrap="truncate-end">
-      {cutToCells(view.tree.title, input.columns)}
+  return tableRow(
+    ui,
+    input.columns,
+    <Text inverse bold color={look.color}>
+      {` ${look.icon} ${input.words.sessionState[input.state]} `}
     </Text>,
-  ]
+    input.trees.length > 1 && (
+      <Button key={`${input.keyPrefix}trees`} plain onPress={() => actions.openTrees()}>
+        <Text>{count}</Text>
+      </Button>
+    ),
+  )
 }
 
 /** The tree's progress bar and the percentage at its right, as one table row: the bar takes the row less the percentage's column and the gap. */
@@ -345,57 +266,160 @@ function barWithPercent(ui: Table, view: TreeView, width: number, frame: number 
 }
 
 /**
- * The task's revisions, newest first, as the trail lays them out, none dimmed or marked new: the
- * first shows the status it was created in, one that changed neither status nor `done` nothing.
+ * The overview, inside one border: the title with the tree's status at its right,
+ * the description (left out narrow), the bar, and how many leaves are done of
+ * how many, the time since the tree was created and the number of blocked leaves.
  */
-function historyRows(ui: Table, task: Task, columns: number, words: Dictionary) {
-  const changes = task.history.map((revision, index) => {
-    const previous = index > 0 ? task.history[index - 1] : undefined
-    const change =
-      previous === undefined ? words.status[revision.status] : changesStatusOrDone(previous, revision) ? changeText(revision, previous, words) : ''
-    return { revision, change }
-  })
-  // One right column for the section, as wide as the widest change.
-  const changeWidth = Math.max(0, ...changes.map(({ change }) => cellWidth(change)))
-  return changes.reverse().map(({ revision, change }) => revisionRow(ui, { columns, revision, change, changeWidth, isDim: false, isBold: false }))
+function overview(ui: Table, view: TreeView, input: ThisSessionInput) {
+  const { Box, Text } = ui
+  const inner = input.columns - BORDER_CELLS
+  const look = taskIcons[view.status]
+  const label = input.words.status[view.status]
+  const { tree } = view
+  return (
+    <Box flexDirection="column" width={input.columns} borderStyle="round" borderDimColor paddingX={1}>
+      {tableRow(
+        ui,
+        inner,
+        <Text bold wrap="truncate-end">
+          {cutToCells(tree.title, roomLeft(inner, 0, cellWidth(label)))}
+        </Text>,
+        <Text color={look.color} dimColor={look.color === undefined} bold={look.bold === true}>
+          {label}
+        </Text>,
+      )}
+      {!input.isInline && tree.description !== '' && (
+        <Text wrap="wrap" maxLines={2} dimColor>
+          {tree.description}
+        </Text>
+      )}
+      {barWithPercent(ui, view, inner, input.frame)}
+      <Text wrap="truncate-end">
+        <Text>{`${view.counts.done}/${view.leaves.length} ${input.words.tasksDone}`}</Text>
+        <Text dimColor>{`${SEPARATOR}${input.words.elapsed(input.now - tree.createdAt)}`}</Text>
+        {view.blocked.length > 0 && <Text color="warning">{`${SEPARATOR}${input.words.status.blocked} ${view.blocked.length}`}</Text>}
+      </Text>
+    </Box>
+  )
 }
 
+/** When the task first became active (when it was created, if it never did); for a done task when it was done and the time between, else the time since; its number of revisions. */
+function timesText(task: Task, status: Status, now: number, words: Dictionary): string {
+  const started = task.history.find(revision => revision.status === 'active')
+  const from = started?.at ?? task.history[0]?.at ?? now
+  const parts = [`${started === undefined ? words.created : words.started} ${clock(from)}`]
+  const doneAt = status === 'done' ? task.history.findLast((revision, index) => revision.status === 'done' && task.history[index - 1]?.status !== 'done')?.at : undefined
+  if (doneAt !== undefined) parts.push(`${words.status.done} ${clock(doneAt)}`, words.elapsed(doneAt - from))
+  else parts.push(words.elapsed(now - from))
+  parts.push(words.updates(task.history.length))
+  return parts.join(SEPARATOR)
+}
+
+/**
+ * The task's revisions, oldest first: the time, the icon of the status after it,
+ * what happened in one column, and the time since the revision before. Under it,
+ * whole and wrapped from the cell after the icon, its title when it is not the
+ * current one, and its note when it differs from the one before.
+ */
+function historyBlocks(ui: Table, task: Task, columns: number, words: Dictionary) {
+  const { Box, Text } = ui
+  const entries = task.history.map((revision, index) => {
+    const previous = index > 0 ? task.history[index - 1] : undefined
+    return {
+      revision,
+      previous,
+      what: previous === undefined ? words.status[revision.status] : changeText(revision, previous, words),
+      since: previous === undefined ? '' : words.elapsed(revision.at - previous.at),
+    }
+  })
+  const whatWidth = Math.max(0, ...entries.map(({ what }) => cellWidth(what)))
+  return entries.map(({ revision, previous, what, since }) => {
+    const time = `${clock(revision.at)} `
+    const look = taskIcons[revision.status]
+    const lead = cellWidth(`${time}${look.icon} `)
+    const room = columns - lead
+    const title = revision.title === task.title ? [] : wrapToCells(revision.title, room)
+    const note = revision.note === '' || revision.note === previous?.note ? [] : wrapToCells(revision.note, room)
+    return (
+      <Box flexDirection="column" width={columns}>
+        <Text>
+          <Text dimColor>{time}</Text>
+          {icon(ui, look)}{' '}
+          <Text color={look.color} dimColor={look.color === undefined}>
+            {since === '' ? what : what + ' '.repeat(whatWidth - cellWidth(what))}
+          </Text>
+          {since !== '' && <Text dimColor>{`${SEPARATOR}${since}`}</Text>}
+        </Text>
+        {title.map(line => (
+          <Text>
+            {' '.repeat(lead)}
+            <Text bold>{line}</Text>
+          </Text>
+        ))}
+        {note.map(line => (
+          <Text>
+            {' '.repeat(lead)}
+            {line}
+          </Text>
+        ))}
+      </Box>
+    )
+  })
+}
+
+/** Task details: nothing in them is cut; this is where a note too long for its row is read. */
 function detailsView(ui: Table, tree: Tree, taskId: string, input: ThisSessionInput, actions: PaneActions) {
   const { Box, Button, Text } = ui
+  const { columns, words } = input
   const task = tree.tasks.find(item => item.id === taskId)
-  const back = (
-    <Button key={`${input.keyPrefix}back`} label={input.words.back} onPress={() => actions.closeDetails()} />
-  )
+  const back = <Button key={`${input.keyPrefix}back`} label={words.back} onPress={() => actions.closeDetails()} />
   if (task === undefined) return [back]
   const measure = measureAll(tree.tasks).get(task.id)
   const status = task.status === 'retired' ? 'retired' : (measure?.status ?? task.status)
-  // The status label always; the done figures too when the value rule shows them in place of a label.
-  const label = input.words.status[status]
-  const value = valueText({ status, done: task.done }, input.words.status)
-  const right = value === undefined || value === label ? label : `${label}  ${value}`
+  const right = statusText({ status, done: task.done }, words)
   const look = taskIcons[status]
-  const title = cutToCells(task.title, roomLeft(input.columns, cellWidth(`${look.icon} `), cellWidth(right)))
+  const lead = cellWidth(`${look.icon} `)
+  const titleLines = wrapToCells(task.title, columns - lead, roomLeft(columns, lead, cellWidth(right)))
+  const lines = (text: string, dim = false) =>
+    wrapToCells(text, columns).map(line => (
+      <Text dimColor={dim}>{line}</Text>
+    ))
   const section = (title: string, text: string) =>
     text === '' ? null : (
-      <Box flexDirection="column" width={input.columns}>
-        {heading(ui, title, input.columns)}
-        <Text wrap="wrap">{text}</Text>
+      <Box flexDirection="column" width={columns}>
+        {heading(ui, title, columns)}
+        {lines(text)}
       </Box>
     )
+  const noteHeading = status === 'done' ? words.result : status === 'blocked' ? words.blockedOn : words.nowNote
   return [
     back,
-    // A table row, with a blank line above it.
-    <Box width={input.columns} justifyContent="space-between" marginTop={1}>
-      <Text bold wrap="truncate-end">
-        {icon(ui, look)} {title}
-      </Text>
-      <Text>{right}</Text>
+    // The heading, with a blank line above it: the title wrapped whole, the status at the right of its first row.
+    <Box flexDirection="column" width={columns} marginTop={1}>
+      {tableRow(
+        ui,
+        columns,
+        <Text bold>
+          {icon(ui, look)} {titleLines[0] ?? ''}
+        </Text>,
+        <Text color={look.color} dimColor={look.color === undefined}>
+          {right}
+        </Text>,
+      )}
+      {titleLines.slice(1).map(line => (
+        <Text bold>
+          {' '.repeat(lead)}
+          {line}
+        </Text>
+      ))}
     </Box>,
-    section(input.words.description, task.description),
-    section(input.words.note, task.note),
-    section(input.words.details, task.details),
-    heading(ui, input.words.history, input.columns),
-    ...historyRows(ui, task, input.columns, input.words),
+    ...lines(tree.title, true),
+    ...lines(timesText(task, status, input.now, words), true),
+    section(noteHeading, task.note),
+    section(words.description, task.description),
+    section(words.details, task.details),
+    heading(ui, words.history, columns),
+    ...historyBlocks(ui, task, columns, words),
   ]
 }
 
@@ -407,7 +431,6 @@ export function layoutOf(input: Pick<ThisSessionInput, 'trees' | 'isTreeListOpen
 
 /** The This session layout of one session's record, without the tabs. */
 export function thisSession(ui: Table, input: ThisSessionInput, actions: PaneActions): RenderChildren[] {
-  const { Text } = ui
   const tree = input.shown
   if (tree === undefined) return []
   const shown = layoutOf(input)
@@ -415,21 +438,9 @@ export function thisSession(ui: Table, input: ThisSessionInput, actions: PaneAct
     return treeList(ui, { trees: input.trees, lastPromptAt: input.lastPromptAt, now: input.now, columns: input.columns, words: input.words, keyPrefix: input.keyPrefix }, actions)
   if (shown === 'details' && input.details !== null) return detailsView(ui, tree, input.details, input, actions)
   const view = treeView(tree, input.lastPromptAt)
-  const top = [
-    ...header(ui, view, input, actions),
-    ...(input.isInline || tree.description === ''
-      ? []
-      : [
-          <Text wrap="wrap" maxLines={2} dimColor>
-            {tree.description}
-          </Text>,
-        ]),
-    barWithPercent(ui, view, input.columns, input.frame),
-    countsRow(ui, view, input.words),
-    nowSection(ui, view, input, actions),
-  ]
-  if (input.isInline) return top
-  return [...top, trailSection(ui, input, tree, actions), planSection(ui, view, input, actions)]
+  const top = [stateRow(ui, view, input, actions), overview(ui, view, input)]
+  if (input.isInline) return [...top, ...narrowLeaves(ui, view, input, actions)]
+  return [...top, tasksSection(ui, view, input, actions), recentSection(ui, input, tree, actions)]
 }
 
 export function tabs(ui: Table, tab: 'this' | 'all', words: Dictionary, columns: number, actions: PaneActions) {

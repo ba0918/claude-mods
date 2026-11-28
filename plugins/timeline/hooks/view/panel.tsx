@@ -51,7 +51,6 @@ function layout(
       state: source.state,
       lastPromptAt: source.lastPromptAt,
       isTreeListOpen: input.view.isTreeListOpen,
-      isPlanOpen: input.view.isPlanOpen,
       groups: input.view.groups[shown.id] ?? {},
       details: input.view.details,
       now: input.now,
