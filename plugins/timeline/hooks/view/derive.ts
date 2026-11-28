@@ -58,6 +58,14 @@ export function doneText(task: Pick<Task, 'done'>): string | undefined {
   return task.done[0] === 0 && task.done[1] === 1 ? undefined : `${task.done[0]}/${task.done[1]}`
 }
 
+/**
+ * What a row shows at its right for a task: the status label when it is done,
+ * blocked or paused, otherwise its `done` figures, or nothing when they are `[0, 1]`.
+ */
+export function valueText(task: Pick<Task, 'status' | 'done'>, labels: Record<Status, string>): string | undefined {
+  return task.status === 'done' || task.status === 'blocked' || task.status === 'paused' ? labels[task.status] : doneText(task)
+}
+
 export function selectedTree(record: { trees: readonly Tree[]; selected: string | null }): Tree | undefined {
   return record.trees.find(tree => tree.id === record.selected)
 }

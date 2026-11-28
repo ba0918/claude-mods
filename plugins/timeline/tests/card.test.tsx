@@ -55,7 +55,7 @@ describe('card', () => {
       for (const row of [rows[0], rows[2], rows[3]]) expectTableRow(row ?? partsOf(undefined), 72)
       expect(rows[0]?.left.endsWith('…')).toBe(true)
       expect(rows[0]?.right).toMatch(/%$/)
-      expect(rows[2]?.right).toBe('1/1')
+      expect(rows[2]?.right).toBe('done')
       expect(rows[3]?.left.endsWith('…')).toBe(true)
       expect(rows[3]?.right).toBe('2/3')
       await ui.unmount()
@@ -77,9 +77,30 @@ describe('card', () => {
       expect(rows[0]).toContain('Auth overhaul')
       expect(rows[2]).toContain('✓ Refresh API')
       expect(rows[2]).toContain('12 tests pass')
-      expect(rows[2]).toContain('1/1')
+      expect(rows[2]).toContain('done')
+      expect(rows[2]).not.toContain('1/1')
       expect(rows[3]).toContain('Retry on expiry')
       expect(rows[3]).toContain('2/3')
+      await ui.unmount()
+    }
+  })
+
+  test('a task row shows the label for done, blocked and paused, and otherwise its done figures or nothing', async ($, on) => {
+    installWorld(on)
+    await started($)
+    const output = await tasksCall($, [
+      { id: 'a', title: 'Waiting', status: 'blocked', note: 'On infra' },
+      { id: 'b', title: 'Resting', status: 'paused', note: 'Later' },
+      { id: 'c', title: 'Planned' },
+      { id: 'd', title: 'Running', status: 'active' },
+      { id: 'e', title: 'Counted', status: 'active', done: [1, 4] },
+    ])
+    for (const surface of SURFACES) {
+      const ui = await mountCard($, surface, toolUse(output))
+      const rows = childrenOf(await ui.drawn())
+        .filter(child => typeof child === 'object' && child !== null)
+        .map(row => partsOf(row))
+      expect(rows.slice(2).map(row => row.right)).toEqual(['blocked', 'paused', '', '', '1/4'])
       await ui.unmount()
     }
   })

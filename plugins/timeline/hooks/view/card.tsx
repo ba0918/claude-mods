@@ -4,7 +4,7 @@ import type { Parts } from '../model/tasks'
 import { parseTasksResult } from '../model/tools'
 import type { Dictionary } from './look'
 import { percent, taskIcons } from './look'
-import { doneText } from './derive'
+import { valueText } from './derive'
 import { cellWidth, cutToCells, roomLeft } from './cells'
 import { icon, progressBar, tableRow } from './pieces'
 import type { Table } from './pieces'
@@ -54,7 +54,7 @@ export function cardBlock(ui: Table, data: NonNullable<ReturnType<typeof summary
       </Box>
       {summary.tasks.map(task => {
         const look = taskIcons[task.status]
-        const label = doneText(task) ?? words.status[task.status]
+        const label = valueText(task, words.status) ?? ''
         // The title is cut first to the room; the note then takes what is left of it.
         const room = roomLeft(width, ruled + cellWidth(`${look.icon} `), cellWidth(label))
         const title = cutToCells(task.title, room)
@@ -68,9 +68,11 @@ export function cardBlock(ui: Table, data: NonNullable<ReturnType<typeof summary
             {icon(ui, look)} <Text>{title}</Text>
             {note !== '' && <Text dimColor>{'  '}{note}</Text>}
           </Text>,
-          <Text color={look.color} dimColor={look.color === undefined}>
-            {label}
-          </Text>,
+          label !== '' && (
+            <Text color={look.color} dimColor={look.color === undefined}>
+              {label}
+            </Text>
+          ),
         )
       })}
       {rest > 0 && (

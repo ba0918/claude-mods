@@ -258,6 +258,29 @@ describe('this session, columns', () => {
     }
   })
 
+  test('plan leaves show the label when done, blocked or paused, and otherwise done figures or nothing', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    await call($, 'mcp__timeline__tasks', {
+      tasks: [
+        { id: 'old', status: 'blocked', note: 'Waiting for infra' },
+        { id: 'first', title: 'Survey', status: 'done', note: 'Read the code' },
+        { id: 'rest', title: 'Rest', status: 'paused', note: 'Later' },
+        { id: 'plain', title: 'Plain' },
+      ],
+    })
+    const ui = await mountPane($, 'terminal')
+    await pressByText(ui, escape(EN.branches(5)))
+    const right = async (id: string) => (await rowAt(ui, `leaf:${id}`)).right.trim()
+    expect(await right('first')).toBe(EN.status.done)
+    expect(await right('old')).toBe(EN.status.blocked)
+    expect(await right('rest')).toBe(EN.status.paused)
+    expect(await right('retry')).toBe('2/3')
+    expect(await right('plain')).toBe('')
+    await ui.unmount()
+  })
+
   test('an active block with a long title cuts the title and keeps done at the right edge', async ($, on) => {
     const world = installWorld(on)
     await start($)

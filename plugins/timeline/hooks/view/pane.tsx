@@ -5,7 +5,7 @@ import { measureAll } from '../model/tasks'
 import type { Revision, Task, Tree } from '../model/tasks'
 import type { Dictionary } from './look'
 import { newIcon, percent, taskIcons } from './look'
-import { doneText, trailOf, treeView } from './derive'
+import { doneText, trailOf, treeView, valueText } from './derive'
 import type { TreeView } from './derive'
 import { alignRight, cellWidth, cutToCells, roomLeft } from './cells'
 import { SMALL_BAR_CELLS, icon, progressBar, smallBar, tableRow } from './pieces'
@@ -156,7 +156,7 @@ function trailSection(ui: Table, input: ThisSessionInput, tree: Tree, actions: P
   ]
 }
 
-type PlanRow = { task: Task; depth: number } & ({ kind: 'group'; isOpen: boolean; children: number } | { kind: 'leaf'; done: string | undefined })
+type PlanRow = { task: Task; depth: number } & ({ kind: 'group'; isOpen: boolean; children: number } | { kind: 'leaf'; value: string | undefined })
 
 function planRows(ui: Table, tree: Tree, input: ThisSessionInput, actions: PaneActions) {
   const { Button, Text } = ui
@@ -173,12 +173,12 @@ function planRows(ui: Table, tree: Tree, input: ThisSessionInput, actions: PaneA
         const isOpen = input.groups[task.id] ?? hasHotLeafBelow(task.id)
         shown.push({ kind: 'group', task, depth, isOpen, children })
         if (isOpen) visit(task.id, depth + 1)
-      } else shown.push({ kind: 'leaf', task, depth, done: doneText(task) })
+      } else shown.push({ kind: 'leaf', task, depth, value: valueText(task, input.words.status) })
     }
   }
   visit(null, 0)
   // One right column for every row: group bars start at one cell, leaves' done ends at the edge.
-  const right = Math.max(0, ...shown.map(row => (row.kind === 'group' ? SMALL_BAR_CELLS : cellWidth(row.done ?? ''))))
+  const right = Math.max(0, ...shown.map(row => (row.kind === 'group' ? SMALL_BAR_CELLS : cellWidth(row.value ?? ''))))
   return shown.map((row): RenderChildren => {
     const pad = '  '.repeat(row.depth)
     const { task } = row
@@ -212,7 +212,7 @@ function planRows(ui: Table, tree: Tree, input: ThisSessionInput, actions: PaneA
         <Text>{pad}</Text>
         {icon(ui, taskIcons[task.status])} <Text>{title}</Text>
       </Button>,
-      row.done !== undefined && <Text dimColor>{alignRight(row.done, right)}</Text>,
+      row.value !== undefined && <Text dimColor>{alignRight(row.value, right)}</Text>,
     )
   })
 }
