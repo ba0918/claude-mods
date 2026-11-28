@@ -134,6 +134,28 @@ describe('this session, the trail', () => {
   })
 })
 
+describe('this session, section headings', () => {
+  test('each heading is a rule across the pane with its label in it, and its number at its right when it has one', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    for (const surface of SURFACES) {
+      const ui = await mountPane($, surface)
+      const headings = [
+        [EN.now, new RegExp(`^─+ ${EN.now} ─+$`)],
+        [EN.trail, new RegExp(`^─+ ${EN.trail} ─+ ${EN.isNew} 3 ─+$`)],
+        [EN.plan, new RegExp(`^─+ ${EN.plan} ─+ ${escape(EN.tasks(2)).source} ─+$`)],
+      ] as const
+      for (const [label, shape] of headings) {
+        const row = (await ui.findAll({ type: 'Text', text: new RegExp(`^─+ ${label} `) }))[0]?.text ?? ''
+        expect(row).toMatch(shape)
+        expect(cellWidth(row)).toBe(ROW)
+      }
+      await ui.unmount()
+    }
+  })
+})
+
 describe('this session, docked', () => {
   test('the description is above the bar, the note inside the active block, and the trail newest first', async ($, on) => {
     const world = installWorld(on)

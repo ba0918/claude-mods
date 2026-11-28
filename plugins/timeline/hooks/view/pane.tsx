@@ -44,12 +44,28 @@ function clock(at: number): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
-function heading(ui: Table, text: string, width: number, right?: string) {
+/** A section heading: a rule across `width` cells with the label in it, and the number at its right when given. */
+function heading(ui: Table, label: string, width: number, right?: { text: string; color?: string }) {
   const { Box, Text } = ui
+  const lead = '── '
+  const tail = right === undefined ? '' : ` ${right.text} ──`
+  const fill = Math.max(1, width - cellWidth(`${lead}${label} `) - cellWidth(tail))
   return (
-    <Box width={width} justifyContent="space-between" marginTop={1}>
-      <Text color="inactive">{text}</Text>
-      {right !== undefined && <Text dimColor>{right}</Text>}
+    <Box width={width} marginTop={1}>
+      <Text wrap="truncate-end">
+        <Text dimColor>{lead}</Text>
+        <Text bold>{label}</Text>
+        <Text dimColor> {'─'.repeat(fill)}</Text>
+        {right !== undefined && (
+          <Text>
+            <Text color={right.color} dimColor={right.color === undefined}>
+              {' '}
+              {right.text}
+            </Text>
+            <Text dimColor> ──</Text>
+          </Text>
+        )}
+      </Text>
     </Box>
   )
 }
@@ -112,7 +128,7 @@ function trailSection(ui: Table, input: ThisSessionInput, tree: Tree, actions: P
   const changeWidth = Math.max(0, ...shown.map(entry => cellWidth(changeOf(entry))))
   const markOf = (isNew: boolean) => (isNew ? <Text color={newIcon.color}>▌</Text> : <Text> </Text>)
   return [
-    heading(ui, input.words.trail, input.columns, fresh > 0 ? `${input.words.isNew} ${fresh}` : undefined),
+    heading(ui, input.words.trail, input.columns, fresh > 0 ? { text: `${input.words.isNew} ${fresh}`, color: newIcon.color } : undefined),
     ...shown.map(entry => {
       const at = entry.kind === 'change' ? entry.revision.at : entry.at
       const time = `${clock(at)} `
@@ -228,7 +244,7 @@ function planSection(ui: Table, view: TreeView, input: ThisSessionInput, actions
   const tops = view.tree.tasks.filter(task => task.status !== 'retired' && task.parent === null)
   if (tops.length === 0) return null
   return [
-    heading(ui, input.words.plan, input.columns, input.words.tasks(view.leaves.length)),
+    heading(ui, input.words.plan, input.columns, { text: input.words.tasks(view.leaves.length) }),
     ...(input.isPlanOpen
       ? planRows(ui, view.tree, input, actions)
       : [
