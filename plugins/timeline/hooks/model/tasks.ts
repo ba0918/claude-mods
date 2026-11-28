@@ -88,7 +88,10 @@ function patchOne(before: Task | undefined, patch: Patch): Task {
         : given[0] > 0
           ? 'active'
           : 'pending')
-  const done: Done = status === 'done' ? [given[1], given[1]] : given
+  // A patch that gives neither status nor done keeps the stored done, so that a
+  // rename of a done group (stored [0, 1]) is not taken for a change of done.
+  const isProgressPatched = patch.status !== undefined || patch.done !== undefined
+  const done: Done = status === 'done' && isProgressPatched ? [given[1], given[1]] : given
   const hasNote = patch.note !== undefined && patch.note.trim() !== ''
   const parent = patch.parent === undefined ? (before?.parent ?? null) : patch.parent
   const weight = patch.weight ?? before?.weight ?? 1

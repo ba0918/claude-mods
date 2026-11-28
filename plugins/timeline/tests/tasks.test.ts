@@ -87,6 +87,19 @@ describe('refusals about notes and retired tasks', () => {
     expectRefused(tree, [{ id: 'a', done: [0, 1] }], 'a')
   })
 
+  test('renaming a group whose children are all done needs no note and adds one revision', () => {
+    const tree = applied(emptyTree(), [
+      { id: 'g', title: 'G' },
+      { id: 'c', title: 'C', parent: 'g', status: 'done' },
+    ])
+    const group = tree.tasks.find(task => task.id === 'g')
+    const renamed = applyBatch(tree, [{ id: 'g', title: 'Renamed' }], T0 + 1)
+    expect(renamed.error).toBeUndefined()
+    const after = renamed.tree?.tasks.find(task => task.id === 'g')
+    expect(after?.title).toBe('Renamed')
+    expect(after?.history).toHaveLength((group?.history.length ?? 0) + 1)
+  })
+
   test('entering paused, blocked or retired without a non-blank note', () => {
     expectRefused(baseTree(), [{ id: 'n', title: 'New', status: 'blocked' }], 'n')
     expectRefused(baseTree(), [{ id: 'n', title: 'New', status: 'paused' }], 'n')
