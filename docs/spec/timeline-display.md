@@ -55,6 +55,7 @@ session's selected tree unless the pane is [showing another one](#operations).
 | Every task done | `all done` | `全タスク完了` |
 | Tasks added | `tasks added` | `件のタスクを追加` |
 | Started (a trail entry for a task that became active) | `started` | `開始` |
+| Trees | `Trees` | `ツリー` |
 
 Success: with the language set to `ja`, the pane's section headings read `いま`, `経緯`, `計画`;
 with `en`, `Now`, `Trail`, `Plan`.
@@ -270,9 +271,23 @@ All operations read; none changes a task.
 - **Task details**: pressing a leaf in the Now section or the plan, or a trail entry, shows that
   task: title, status, description, note, details, and its revisions newest first. A back
   control returns.
-- **Trees**: when the session has more than one tree, the pane lists them between the state
-  badge and the title, and pressing one shows it. This changes what the pane shows, never the tree the model has
-  selected.
+- **Trees**: when the session has more than one tree, the state row shows which one is drawn
+  and how many there are (`2/3`, counted in the order the trees were created), left of the time.
+  Pressing it replaces the pane's content with the tree list:
+
+  ```
+  ── Trees ──────────────────────────────────────── 3 ──
+  ▶ Merge and release v0.4.0                    0%    now
+  ✓ Review of the trial branch                100%  23m ago
+  ✓ Revise the check criteria                 100%   1h ago
+  ```
+
+  One row per tree, the most recently changed first: the tree's status icon, its title, its
+  percentage and the time since its last task change. Pressing a row shows that tree and
+  leaves the list; a back control leaves it without changing the tree. With one tree, the state
+  row shows no count and there is no list. Showing a tree changes what the pane shows, never
+  the tree the model has selected. When the model selects or starts a tree, the pane shows
+  that tree again.
 - **Tabs**: pressing a tab, or its digit while the pane holds the keyboard, switches the view.
 
 Success: pressing a closed group's row shows its children; pressing it again hides them.
@@ -318,6 +333,9 @@ after that review.
 ## Rejected
 
 - The plan first and a one-line trail last: it serves checking progress, not remembering.
+- The titles of all trees side by side above the title, each one pressable: nothing showed they
+  were choices, and thirty trees would not fit. Previous and next controls were left out too:
+  the list is as quick for two trees and quicker for many.
 - A trail entry for every created task: planning seven tasks filled the trail with seven
   `pending` lines and hid what had happened.
 - Three rows per active leaf (title, parent, note): three active leaves took nine rows.
