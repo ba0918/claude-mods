@@ -16,7 +16,7 @@ the session list is in [timeline: sessions](timeline-sessions.md). Terms are in 
 | Task blocked | `!` | `warning`, bold |
 | Task paused | `‖` | `inactive` |
 | Task retired | `×` | dimmed |
-| New change | `●`, and `▌` at the left of a row under Recent and of a new report | `claude` |
+| New change | `●`, `▌` at the left of a row under Recent, and the colour of a new report's rule | `claude` |
 | Session awaiting permission | `?` | `warning`, bold |
 | Session awaiting input | `❯` | `suggestion` |
 | Session running | `▶` | `suggestion` |

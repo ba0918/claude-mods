@@ -14,8 +14,9 @@ A report covers one period of one session, all its trees together, and holds:
 - its level: a 15-minute report or a 1-hour report;
 - the start and end of the period. Periods are aligned to the clock: a 15-minute period starts
   at :00, :15, :30 or :45, a 1-hour period on the hour;
-- a summary of three lists of short sentences: `progress` (1 to 4), `uncertainties` (0 to 5)
-  and `userActions` (0 to 5), each sentence at most 600 characters;
+- a summary: a `headline`, one sentence of at most 120 characters that names the main result
+  of the period, and three lists of short sentences: `progress` (1 to 4), `uncertainties`
+  (0 to 5) and `userActions` (0 to 5), each sentence at most 600 characters;
 - the number of task changes in the period, and for a 1-hour report the 15-minute reports it
   was made from.
 
@@ -55,16 +56,25 @@ One call of `$.model.complete` per report, with the model the setting `reportMod
   report.
 - **Input for a 1-hour report**: the summaries of its 15-minute reports with their periods.
 - **Instructions**, in substance:
-  - `progress` says what was done or what changed in the period, from the changes and notes
-    only. It does not restate the goal, and reports nothing as done or not done unless a
-    change in the period says so.
+  - `headline` is one short sentence, at most 40 characters in Japanese or 12 words in
+    English, that names the main result of the period in plain words, as a person would tell a
+    colleague. It quotes no task title and holds no clock time, no count such as `2/3`, no id
+    and no hash.
+  - `progress` says what was accomplished or decided in the period, the most important first,
+    from the changes and notes only. It gives the result, not the status transition ("merged
+    the fix into main", not "the task became done"), quotes no task title, and holds no clock
+    time and no count such as `2/3`. It does not restate the goal, and reports nothing as done
+    or not done unless a change in the period says so.
   - `uncertainties` holds open questions and unverified points the notes themselves state;
     `userActions` holds what the notes say is waiting for the person. Each is empty when the
     notes state none.
   - No comment on the record itself or on what it lacks, and no guessing.
   - The answer is JSON only, in the language the notes are written in.
-- An answer is accepted when it parses as the three lists within the limits above. Items past
-  a list's limit are dropped; a `progress` that is empty is a failure.
+- An answer is accepted when it parses as the headline and the three lists within the limits
+  above. Items past a list's limit are dropped, and a headline past its limit is cut to it; a
+  missing or empty `headline`, or an empty `progress`, is a failure.
+- A report stored before the headline existed has none: wherever a headline is shown, its first
+  `progress` sentence stands in.
 
 The conversation is not sent. So a report is only as good as the notes on the task updates,
 which the [guidance to the model](timeline-task-tree.md#guiding-the-model) asks for.
@@ -72,15 +82,19 @@ which the [guidance to the model](timeline-task-tree.md#guiding-the-model) asks 
 Success: for a period whose only change is a task marked done with the note "224 tests pass",
 the summary's `progress` mentions that task and the 224 tests, and `uncertainties` and
 `userActions` are empty.
+Counter-example: a list that shows the first `progress` sentence of each report. Measured on a
+real session, that sentence was most often the status transition of a task, with its whole
+title quoted ("'Implement the reports and check them on a real screen' went from active to
+2/3"), and the result was in the sentences the list did not show.
 Counter-example: sending the tree's description as well. Measured on a real session, summaries
 then repeated stale statements from the description as open problems ("the tool description
 still has the old criterion") for periods in which that problem was already fixed.
 
 ## Cost
 
-Measured on this mod's own development session with the model `haiku`: 15 periods, each call
-between 400 and 2,200 input tokens and 500 to 1,150 output tokens, about $0.0005 a call, the
-15 calls together under $0.008. At most four 15-minute reports and one 1-hour report are made
+Measured on this mod's own development session with the model `haiku`: 15 periods took 15,435
+input and 10,828 output tokens together, about $0.0004 a call; five 1-hour reports took 5,733
+input and 5,012 output tokens, about $0.0006 a call. At most four 15-minute reports and one 1-hour report are made
 per hour, and none while nothing changes. The calls count toward the session's cost total as
 any `$.model.complete` call does.
 
@@ -101,52 +115,56 @@ The pane has a third tab, between the two it had: This session, Reports,
 
 ```
 now 02:31
+
 02:00–03:00
- ▌02:30
- ▌Compared dsh and the mod in a table, and published a mock
- ▌with four layouts
+ ▌02:30  Compared the reference and the mod, and published a mock
+
    no activity 1h45m (00:30–02:15)
-00:00–01:00  Looked into the reference's screens and wrote up the case
-  00:30
-  Read the brainstorm record and wrote the case up with sources
-  00:15
-  Had the reference's screen code read and received the description
-23:00–00:00  Merged the remaining two fixes and pushed to GitHub
-  00:00
-  Confirmed the reference has no screen like the trail
-  23:45
-  Created the repository as private and pushed main
+
+00:00–01:00  Studied the reference's screens and wrote up the case
+ ▌00:30  Wrote up the cases of proceeding without evidence
+ ▌00:15  Had the reference's screen code read
+
+23:00–00:00  Merged the remaining fixes and pushed to GitHub
+ ▌00:00  Found that the reference has no screen like the trail
+ ▌23:45  Created the private repository and pushed main
 
  1 This session    2 Reports    3 All sessions
 ```
 
 Newest first, time running down:
 
-1. The current time.
-2. **Hour rows**: one for each clock hour that has a 15-minute report: the hour's range in bold
-   and, when its 1-hour report exists, that report's first `progress` sentence, cut to the row
-   with an ellipsis. Pressing an hour row that has a report shows that report.
-3. **15-minute reports** under their hour, newest first: one row with the period's end time,
-   dimmed, then the first `progress` sentence on at most two rows, the rest cut with an
-   ellipsis. Pressing it shows that report.
+1. The current time, dimmed.
+2. **Hour rows**: one for each clock hour that has a 15-minute report, with a blank row above
+   it: the hour's range in bold and, when its 1-hour report exists, that report's headline,
+   dimmed and cut to the row with an ellipsis. Pressing an hour row that has a report shows
+   that report.
+3. **15-minute reports** under their hour, newest first, one row each: a rule `▌`, the period's
+   end time dimmed, and the headline, cut to the row with an ellipsis. The rule is what makes
+   the reports of an hour read as a list under their hour row; every report has it. Pressing
+   the row shows that report.
 4. **Gaps**: where 15 minutes or more lie between one report's start and the end of the next
-   older one, or between the newest report's end and now, one dimmed row says `no activity`,
-   how long, and from when to when. A gap is one row however long it is; rows are not spent in
-   proportion to time.
-5. A report made after the person's last prompt carries the new-change rule `▌` at the left of
-   its rows.
+   older one, or between the newest report's end and now, one dimmed row, with a blank row
+   above and below it, says `no activity`, how long, and from when to when. A gap is one row
+   however long it is; rows are not spent in proportion to time. An hour row is not repeated
+   after a gap inside its hour.
+5. The rule of a report made after the person's last prompt is in the new-change colour; the
+   rule of any other report is dimmed.
 6. A failed period is one dimmed row with its time and the label `report failed`.
 
 Without any report the tab says that there is none yet and that the first comes after the
 first 15-minute period with a task change. With `reports` off it says so, and names the
 setting, above whatever reports are stored.
 
-In the narrow placement the tab shows the newest three 15-minute reports, each as its end time
-and first `progress` sentence on one row, and the tabs.
+In the narrow placement the tab shows the newest three 15-minute reports, each drawn as above,
+and the tabs.
 
 Success: for reports ending 00:15, 00:30 and 02:30 and the time 02:31, the tab has, top to
 bottom, the row for 02:00–03:00, the 02:30 report, one row `no activity 1h45m (00:30–02:15)`,
 the row for 00:00–01:00, and the reports of 00:30 and 00:15; no row for 01:00–02:00.
+Counter-example: reports without a rule, their time on one row and two rows of text under it:
+with ten reports the tab was a wall of text in which neither the reports nor the hour rows
+could be told apart.
 Counter-example: a time ruler with one row per five minutes, as the reference draws in pixels.
 Tried in a mock on a four-hour session, it took 56 rows, 21 of them for one idle stretch; the
 form above took 31.
@@ -157,7 +175,8 @@ Pressing a report replaces the tab's content, with a back control as in
 [task details](timeline-display.md#operations):
 
 1. `15 min report` or `1 h report`, and the period at the right.
-2. The number of task changes (`1 change`, `12 changes`), dimmed.
+2. The headline, in bold, whole and wrapped; then the number of task changes (`1 change`,
+   `12 changes`), dimmed.
 3. `Progress`, `Open questions` (`uncertainties`) and `Things you can do` (`userActions`): every
    sentence whole and wrapped, one list item each; a section whose list is empty is left out
    with its heading.
@@ -165,7 +184,7 @@ Pressing a report replaces the tab's content, with a back control as in
    its first change: its icon, title and status label as they stand now. Pressing one shows its
    task details; back returns to the report.
 5. For a 1-hour report, `Included reports`: its 15-minute reports, newest first, each as its end
-   time and first `progress` sentence on one row. Pressing one shows that report; back returns
+   time and headline on one row. Pressing one shows that report; back returns
    to the 1-hour report.
 
 No sentence of the report itself is cut. The rows that lead to another view (a task, an
