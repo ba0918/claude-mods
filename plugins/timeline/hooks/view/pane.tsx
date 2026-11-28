@@ -7,7 +7,8 @@ import type { Dictionary } from './look'
 import { newIcon, percent, taskIcons } from './look'
 import { doneText, trailOf, treeView } from './derive'
 import type { TreeView } from './derive'
-import { icon, progressBar } from './pieces'
+import { alignRight, cellWidth, cutToCells, roomLeft } from './cells'
+import { SMALL_BAR_CELLS, icon, progressBar, smallBar, tableRow } from './pieces'
 import type { Table } from './pieces'
 
 /** What a press in the pane asks for; the hook turns each into a view change. */
@@ -60,30 +61,35 @@ type FocusBlock = { tone: 'suggestion' | 'warning'; width: number; keyPrefix: st
 function focusBlock(ui: Table, task: Task, parent: Task | undefined, { tone, width, keyPrefix, actions }: FocusBlock) {
   const { Box, Button, Text } = ui
   const rule = <Text color={tone}>▌ </Text>
+  const ruled = cellWidth('▌ ')
   const done = doneText(task)
+  const room = roomLeft(width, ruled, done === undefined ? 0 : cellWidth(done))
+  const line = (text: string) => cutToCells(text, width - ruled)
   return (
     <Box flexDirection="column" width={width}>
-      <Box width={width} justifyContent="space-between">
+      {tableRow(
+        ui,
+        width,
         <Button key={`${keyPrefix}block:${task.id}`} plain onPress={() => actions.openDetails(task.id)}>
           {rule}
-          <Text bold>{task.title}</Text>
-        </Button>
-        {done !== undefined && (
+          <Text bold>{cutToCells(task.title, room)}</Text>
+        </Button>,
+        done !== undefined && (
           <Text color={tone} bold>
             {done}
           </Text>
-        )}
-      </Box>
+        ),
+      )}
       {parent !== undefined && (
         <Text wrap="truncate-end">
           {rule}
-          <Text dimColor>{parent.title}</Text>
+          <Text dimColor>{line(parent.title)}</Text>
         </Text>
       )}
       {task.note !== '' && (
         <Text wrap="truncate-end">
           {rule}
-          {tone === 'warning' ? <Text color="warning">{task.note}</Text> : <Text dimColor>{task.note}</Text>}
+          {tone === 'warning' ? <Text color="warning">{line(task.note)}</Text> : <Text dimColor>{line(task.note)}</Text>}
         </Text>
       )}
     </Box>
@@ -113,23 +119,35 @@ function trailSection(ui: Table, input: ThisSessionInput, tree: Tree, actions: P
   const entries = trailOf(tree, input.lastPromptAt)
   if (entries.length === 0) return null
   const fresh = entries.filter(entry => entry.isNew).length
+  const shown = entries.slice(0, TRAIL_SHOWN).map(entry => {
+    const index = entry.task.history.indexOf(entry.revision)
+    return { ...entry, index, change: changeText(entry.revision, index > 0 ? entry.task.history[index - 1] : undefined, input.words) }
+  })
+  // One right column for every entry, as wide as the widest change, so every change ends at one cell.
+  const changeWidth = Math.max(0, ...shown.map(entry => cellWidth(entry.change)))
   return [
     heading(ui, input.words.trail, input.columns, fresh > 0 ? `${input.words.isNew} ${fresh}` : undefined),
-    ...entries.slice(0, TRAIL_SHOWN).map(({ task, revision, isNew }) => {
-      const index = task.history.indexOf(revision)
-      const change = changeText(revision, index > 0 ? task.history[index - 1] : undefined, input.words)
+    ...shown.map(({ task, revision, isNew, index, change }) => {
+      const mark = isNew ? `${newIcon.icon} ` : '  '
+      const time = `${clock(revision.at)} `
+      const status = `${taskIcons[revision.status].icon} `
+      const indent = cellWidth(mark + time + status)
       return (
         <Box flexDirection="column" width={input.columns}>
-          <Button key={`${input.keyPrefix}trail:${task.id}:${index}`} plain onPress={() => actions.openDetails(task.id)}>
-            {isNew ? <Text color={newIcon.color}>{newIcon.icon} </Text> : <Text>{'  '}</Text>}
-            <Text dimColor>{clock(revision.at)} </Text>
-            {icon(ui, taskIcons[revision.status])} <Text bold={isNew}>{revision.title}</Text>
-            {change !== '' && <Text dimColor>{'  '}{change}</Text>}
-          </Button>
+          {tableRow(
+            ui,
+            input.columns,
+            <Button key={`${input.keyPrefix}trail:${task.id}:${index}`} plain onPress={() => actions.openDetails(task.id)}>
+              {isNew ? <Text color={newIcon.color}>{mark}</Text> : <Text>{mark}</Text>}
+              <Text dimColor>{time}</Text>
+              {icon(ui, taskIcons[revision.status])} <Text bold={isNew}>{cutToCells(revision.title, roomLeft(input.columns, indent, changeWidth))}</Text>
+            </Button>,
+            change !== '' && <Text dimColor>{alignRight(change, changeWidth)}</Text>,
+          )}
           {revision.note !== '' && (
             <Text dimColor wrap="truncate-end">
-              {'         '}
-              {revision.note}
+              {' '.repeat(indent)}
+              {cutToCells(revision.note, input.columns - indent)}
             </Text>
           )}
         </Box>
@@ -138,6 +156,8 @@ function trailSection(ui: Table, input: ThisSessionInput, tree: Tree, actions: P
   ]
 }
 
+type PlanRow = { task: Task; depth: number } & ({ kind: 'group'; isOpen: boolean; children: number } | { kind: 'leaf'; done: string | undefined })
+
 function planRows(ui: Table, tree: Tree, input: ThisSessionInput, actions: PaneActions) {
   const { Button, Text } = ui
   const measures = measureAll(tree.tasks)
@@ -145,43 +165,56 @@ function planRows(ui: Table, tree: Tree, input: ThisSessionInput, actions: PaneA
   const childrenOf = (id: string | null) => live.filter(task => task.parent === id)
   const hasHotLeafBelow = (id: string): boolean =>
     childrenOf(id).some(child => (childrenOf(child.id).length > 0 ? hasHotLeafBelow(child.id) : child.status === 'active' || child.status === 'blocked'))
-  const rows: RenderChildren[] = []
+  const shown: PlanRow[] = []
   const visit = (parent: string | null, depth: number) => {
     for (const task of childrenOf(parent)) {
-      const pad = '  '.repeat(depth)
-      const children = childrenOf(task.id)
-      if (children.length > 0) {
+      const children = childrenOf(task.id).length
+      if (children > 0) {
         const isOpen = input.groups[task.id] ?? hasHotLeafBelow(task.id)
-        const measure = measures.get(task.id)
-        const progress = measure?.progress ?? 0
-        rows.push(
-          <Button key={`${input.keyPrefix}group:${task.id}`} plain onPress={() => actions.toggleGroup(tree.id, task.id, !isOpen)}>
-            <Text dimColor>
-              {pad}
-              {isOpen ? '▾ ' : '▸ '}
-            </Text>
-            <Text bold={isOpen}>{task.title}</Text>
-            {!isOpen && <Text dimColor>{'  '}{children.length}</Text>}
-            <Text>{'  '}</Text>
-            {progressBar(ui, measure?.parts ?? { done: 0, active: 0, blocked: 0, rest: 1 }, 8)}
-            <Text dimColor> {percent(progress, measure?.status === 'done')}</Text>
-          </Button>,
-        )
+        shown.push({ kind: 'group', task, depth, isOpen, children })
         if (isOpen) visit(task.id, depth + 1)
-        continue
-      }
-      const done = doneText(task)
-      rows.push(
-        <Button key={`${input.keyPrefix}leaf:${task.id}`} plain onPress={() => actions.openDetails(task.id)}>
-          <Text>{pad}</Text>
-          {icon(ui, taskIcons[task.status])} <Text>{task.title}</Text>
-          {done !== undefined && <Text dimColor>{'  '}{done}</Text>}
-        </Button>,
-      )
+      } else shown.push({ kind: 'leaf', task, depth, done: doneText(task) })
     }
   }
   visit(null, 0)
-  return rows
+  // One right column for every row: group bars start at one cell, leaves' done ends at the edge.
+  const right = Math.max(0, ...shown.map(row => (row.kind === 'group' ? SMALL_BAR_CELLS : cellWidth(row.done ?? ''))))
+  return shown.map((row): RenderChildren => {
+    const pad = '  '.repeat(row.depth)
+    const { task } = row
+    if (row.kind === 'group') {
+      const measure = measures.get(task.id)
+      const turn = row.isOpen ? '▾ ' : '▸ '
+      const count = row.isOpen ? '' : `  ${row.children}`
+      const title = cutToCells(task.title, roomLeft(input.columns, cellWidth(pad + turn + count), right))
+      return tableRow(
+        ui,
+        input.columns,
+        <Button key={`${input.keyPrefix}group:${task.id}`} plain onPress={() => actions.toggleGroup(tree.id, task.id, !row.isOpen)}>
+          <Text dimColor>
+            {pad}
+            {turn}
+          </Text>
+          <Text bold={row.isOpen}>{title}</Text>
+          {count !== '' && <Text dimColor>{count}</Text>}
+        </Button>,
+        <Text>
+          {' '.repeat(right - SMALL_BAR_CELLS)}
+          {smallBar(ui, measure?.parts ?? { done: 0, active: 0, blocked: 0, rest: 1 }, percent(measure?.progress ?? 0, measure?.status === 'done'))}
+        </Text>,
+      )
+    }
+    const title = cutToCells(task.title, roomLeft(input.columns, cellWidth(`${pad}${taskIcons[task.status].icon} `), right))
+    return tableRow(
+      ui,
+      input.columns,
+      <Button key={`${input.keyPrefix}leaf:${task.id}`} plain onPress={() => actions.openDetails(task.id)}>
+        <Text>{pad}</Text>
+        {icon(ui, taskIcons[task.status])} <Text>{title}</Text>
+      </Button>,
+      row.done !== undefined && <Text dimColor>{alignRight(row.done, right)}</Text>,
+    )
+  })
 }
 
 function planSection(ui: Table, view: TreeView, input: ThisSessionInput, actions: PaneActions) {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import { emptyModel, runTasks, runTree } from '../hooks/model/tools'
-import { rowsOf, textOf } from './drawing'
+import { childrenOf, expectTableRow, partsOf, rowsOf, textOf } from './drawing'
 import { PROJECT_DIR, installWorld } from './world'
 
 const SURFACES = ['terminal', 'desktop'] as const
@@ -34,7 +34,34 @@ async function mountCard($: Engine, surface: (typeof SURFACES)[number], props: R
   return $.ui.mount({ plugin: 'timeline', surface, component: 'ToolUse', props: props as never, requestId: 'card-1', viewport: { columns: 80, rows: 40 } as never })
 }
 
+const LONG = 'トークンの有効期限が切れたときに利用者がログアウトされないようにする'
+
 describe('card', () => {
+  test('each row ends its value at the right edge and cuts long text with an ellipsis', async ($, on) => {
+    installWorld(on)
+    await $.session.start({ cwd: PROJECT_DIR, surface: 'terminal', isInteractive: true })
+    await $.tool.call({ tool: 'mcp__timeline__tree', action: 'start', title: LONG, description: 'Stop logouts.' } as never)
+    await tasksCall($, [{ id: 'a', title: 'Refresh API', status: 'active' }])
+    const output = await tasksCall($, [
+      { id: 'a', status: 'done', note: '12 tests pass' },
+      { id: 'b', title: LONG, done: [2, 3], note: 'Cap at 3 retries' },
+    ])
+    for (const surface of SURFACES) {
+      const ui = await mountCard($, surface, toolUse(output))
+      const rows = childrenOf(await ui.drawn())
+        .filter(child => typeof child === 'object' && child !== null)
+        .map(row => partsOf(row))
+      // At 80 columns the card is 72 cells wide.
+      for (const row of [rows[0], rows[2], rows[3]]) expectTableRow(row ?? partsOf(undefined), 72)
+      expect(rows[0]?.left.endsWith('…')).toBe(true)
+      expect(rows[0]?.right).toMatch(/%$/)
+      expect(rows[2]?.right).toBe('1/1')
+      expect(rows[3]?.left.endsWith('…')).toBe(true)
+      expect(rows[3]?.right).toBe('2/3')
+      await ui.unmount()
+    }
+  })
+
   test('a summary listing two of two changed draws the title row, the bar and two task rows', async ($, on) => {
     installWorld(on)
     await started($)

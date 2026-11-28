@@ -4,7 +4,8 @@ import { serialize } from '../hooks/model/stored'
 import type { StoredFile } from '../hooks/model/stored'
 import { applyBatch } from '../hooks/model/tasks'
 import { dictionary } from '../hooks/view/look'
-import { textOf } from './drawing'
+import { cellWidth } from '../hooks/view/cells'
+import { childrenOf, expectTableRow, holderOf, parentOf, partsOf, textOf } from './drawing'
 import { CONFIG_DIR, PROJECT_DIR, installWorld } from './world'
 import type { World } from './world'
 import { PANE_ID, sessionFile } from '../hooks/model/places'
@@ -102,3 +103,55 @@ describe('all sessions', () => {
     await ui.unmount()
   })
 })
+
+/** The cells a row of the pane spans: the body's 60 columns less the pane's padding of one cell each side. */
+const ROW = 58
+const LONG = 'トークンの有効期限が切れたときに利用者がログアウトされないようにする'
+
+describe('all sessions, columns', () => {
+  test('each block row ends its value at the right edge, bars start at one cell, and long text is cut', async ($, on) => {
+    const world = installWorld(on)
+    seedOther(world, 'kotowari', 'awaiting-permission', LONG)
+    await startWithTree($)
+    for (const surface of SURFACES) {
+      const ui = await mountList($, surface)
+      const drawn = await ui.drawn()
+      const blocks = ['session:kotowari', `session:${world.sessionId()}`].map(key => {
+        const head = parentOf(drawn, key)
+        return { head: partsOf(head), rows: rowsAfterFirst(holderOf(drawn, head)) }
+      })
+      for (const { head, rows } of blocks) {
+        expectTableRow(head, ROW)
+        expect(head.right).toMatch(/now|ago/)
+        for (const row of rows) expectTableRow(row, ROW)
+        expect(rows[0]?.right).toMatch(/%$/)
+      }
+      expect(new Set(blocks.map(({ rows }) => rows[0]?.right.search(/[━─]/))).size).toBe(1)
+      const long = blocks[0]?.rows ?? []
+      expect(long[0]?.left.endsWith('…')).toBe(true)
+      expect(long[1]?.left.endsWith('…')).toBe(true)
+      await ui.unmount()
+    }
+  })
+
+  test('inline, a row ends its percentage at the right edge and cuts a long title', async ($, on) => {
+    const world = installWorld(on)
+    seedOther(world, 'kotowari', 'awaiting-permission', LONG)
+    await startWithTree($)
+    const ui = await mountList($, 'terminal', 'inline')
+    const row = partsOf(parentOf(await ui.drawn(), 'session:kotowari'))
+    expectTableRow(row, ROW)
+    expect(row.right).toMatch(/%$/)
+    expect(row.left.endsWith('…')).toBe(true)
+    expect(cellWidth(row.left)).toBeLessThanOrEqual(ROW)
+    await ui.unmount()
+  })
+})
+
+/** The rows of a block after its first, the one its Button sits in. */
+function rowsAfterFirst(block: unknown): ReturnType<typeof partsOf>[] {
+  return childrenOf(block)
+    .filter(child => typeof child === 'object' && child !== null)
+    .slice(1)
+    .map(row => partsOf(row))
+}

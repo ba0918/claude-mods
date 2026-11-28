@@ -2,7 +2,8 @@ import { describe, expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import { parseReadResult } from '../hooks/model/tools'
 import { dictionary } from '../hooks/view/look'
-import { textOf } from './drawing'
+import { cellWidth } from '../hooks/view/cells'
+import { expectTableRow, parentOf, partsOf, textOf } from './drawing'
 import { PROJECT_DIR, installWorld } from './world'
 import type { World } from './world'
 import { PANE_ID } from '../hooks/model/places'
@@ -166,6 +167,97 @@ describe('this session, docked', () => {
     expect(textOf(await ui.drawn(), '\n')).toContain('Another purpose.')
     expect(parseReadResult(String((await call($, 'mcp__timeline__read')).result))?.selectedTree).toBe(selected)
     await ui.unmount()
+  })
+})
+
+/** The cells a row of the pane spans: the body's 60 columns less the pane's padding of one cell each side. */
+const ROW = 58
+const LONG = 'トークンの有効期限が切れたときに利用者がログアウトされないように再試行と移行を行う'
+
+/** The row the Button keyed `key` sits in: its props, its left part's text and its right part's text. */
+async function rowAt(ui: Awaited<ReturnType<typeof mountPane>>, key: string) {
+  return partsOf(parentOf(await ui.drawn(), key))
+}
+
+async function keysOf(ui: Awaited<ReturnType<typeof mountPane>>, pattern: RegExp): Promise<string[]> {
+  return (await ui.findAll({ type: 'Button' })).map(button => button.key ?? '').filter(key => pattern.test(key))
+}
+
+describe('this session, columns', () => {
+  async function longTree($: Engine, world: World) {
+    await sampleTree($, world)
+    await call($, 'mcp__timeline__tasks', {
+      tasks: [
+        { id: 'long', title: LONG, parent: 'migrate', status: 'active' },
+        { id: 'later', title: 'Later work' },
+        { id: 'docs', title: 'Write docs', parent: 'later' },
+      ],
+    })
+  }
+
+  test('every trail entry ends its change at the right edge, in one column, and a long title is cut with an ellipsis', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await longTree($, world)
+    for (const surface of SURFACES) {
+      const ui = await mountPane($, surface)
+      const rows = await Promise.all((await keysOf(ui, /^trail:/)).map(key => rowAt(ui, key)))
+      expect(rows.length).toBeGreaterThan(3)
+      for (const row of rows) expectTableRow(row, ROW)
+      expect(new Set(rows.map(row => cellWidth(row.right))).size).toBe(1)
+      expect(rows.map(row => row.right.trim())).toContain('1/3 → 2/3')
+      const long = rows.find(row => row.left.includes('トークン'))
+      expect(long?.left.endsWith('…')).toBe(true)
+      expect(long?.right.trim()).toBe(EN.status.active)
+      await ui.unmount()
+    }
+  })
+
+  test("a trail entry's note starts at the cell its title starts at", async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    const ui = await mountPane($, 'terminal')
+    const rows = await Promise.all((await keysOf(ui, /^trail:/)).map(key => rowAt(ui, key)))
+    const newest = rows.find(row => row.left.includes('Retry on expiry'))?.left ?? ''
+    const note = (await ui.findAll({ type: 'Text', text: /Cap at 3 retries/ })).at(-1)?.text ?? ''
+    expect(note.length - note.trimStart().length).toBe(cellWidth(newest.slice(0, newest.indexOf('Retry on expiry'))))
+    await ui.unmount()
+  })
+
+  test('plan rows end at the right edge: group bars start at one cell, leaves show done there, long titles are cut', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await longTree($, world)
+    for (const surface of SURFACES) {
+      const ui = await mountPane($, surface)
+      if ((await ui.find({ type: 'Button', text: escape(EN.branches(3)) })) !== undefined) await pressByText(ui, escape(EN.branches(3)))
+      const groups = await Promise.all((await keysOf(ui, /^group:/)).map(key => rowAt(ui, key)))
+      const leaves = await Promise.all((await keysOf(ui, /^leaf:/)).map(key => rowAt(ui, key)))
+      expect(groups).toHaveLength(3)
+      for (const row of [...groups, ...leaves]) expectTableRow(row, ROW)
+      for (const row of groups) expect(row.right).toMatch(/%$/)
+      expect(new Set(groups.map(row => row.right.search(/[━─]/))).size).toBe(1)
+      expect(leaves.find(row => row.left.includes('Retry on expiry'))?.right.trim()).toBe('2/3')
+      expect(leaves.find(row => row.left.includes('トークン'))?.left.endsWith('…')).toBe(true)
+      await ui.unmount()
+    }
+  })
+
+  test('an active block with a long title cuts the title and keeps done at the right edge', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await longTree($, world)
+    for (const surface of SURFACES) {
+      const ui = await mountPane($, surface)
+      const retry = await rowAt(ui, 'block:retry')
+      const long = await rowAt(ui, 'block:long')
+      expectTableRow(retry, ROW)
+      expectTableRow(long, ROW)
+      expect(retry.right.trim()).toBe('2/3')
+      expect(long.left.endsWith('…')).toBe(true)
+      await ui.unmount()
+    }
   })
 })
 

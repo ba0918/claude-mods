@@ -4,7 +4,8 @@ import type { RenderChildren } from 'claude-code'
 import type { SessionBlock } from '../model/sessions'
 import type { Dictionary } from './look'
 import { percent, sessionIcons, taskIcons } from './look'
-import { icon, progressBar } from './pieces'
+import { alignRight, cellWidth, cutToCells, roomLeft } from './cells'
+import { PERCENT_CELLS, SMALL_BAR_CELLS, icon, smallBar, tableRow } from './pieces'
 import type { Table } from './pieces'
 
 export type ListInput = {
@@ -25,51 +26,73 @@ export function sessionListView(ui: Table, input: ListInput, open: (sessionId: s
     </Box>
   )
   if (input.blocks.length === 0) return [head, <Text dimColor>{words.noSessions}</Text>]
+  const progressOf = (block: SessionBlock) => (block.tree === null ? '' : percent(block.tree.progress, block.tree.isDone))
+  const leafOf = (block: SessionBlock) => block.activeTitle ?? (block.tree === null ? '' : words.status[block.tree.status])
   if (input.isInline) {
     return [
       head,
-      ...input.blocks.map(block => (
-        <Button key={`session:${block.sessionId}`} plain onPress={() => open(block.sessionId)}>
-          {icon(ui, sessionIcons[block.state])} <Text bold>{block.project}</Text>
-          <Text dimColor>{'  '}{block.activeTitle ?? (block.tree === null ? '' : words.status[block.tree.status])}</Text>
-          <Text>{'  '}{block.tree === null ? '' : percent(block.tree.progress, block.tree.isDone)}</Text>
-        </Button>
-      )),
+      ...input.blocks.map(block => {
+        const mark = `${sessionIcons[block.state].icon} `
+        const room = roomLeft(columns, cellWidth(mark), PERCENT_CELLS)
+        const project = cutToCells(block.project, room)
+        const leafRoom = room - cellWidth(project) - 2
+        const leaf = leafRoom > 0 && leafOf(block) !== '' ? cutToCells(leafOf(block), leafRoom) : ''
+        return tableRow(
+          ui,
+          columns,
+          <Button key={`session:${block.sessionId}`} plain onPress={() => open(block.sessionId)}>
+            {icon(ui, sessionIcons[block.state])} <Text bold>{project}</Text>
+            {leaf !== '' && <Text dimColor>{'  '}{leaf}</Text>}
+          </Button>,
+          block.tree !== null && <Text>{alignRight(progressOf(block), PERCENT_CELLS)}</Text>,
+        )
+      }),
     ]
   }
+  const indent = '  '
   return [
     head,
-    ...input.blocks.map(block => (
-      <Box flexDirection="column" width={columns} marginTop={1}>
-        <Button key={`session:${block.sessionId}`} plain onPress={() => open(block.sessionId)}>
-          {icon(ui, sessionIcons[block.state])} <Text bold>{block.project}</Text>
-          {block.isThisSession && <Text dimColor>{'  '}{words.thisSessionTag}</Text>}
-          <Text dimColor>{'  '}{words.ago(input.now - block.lastChangeAt)}</Text>
-        </Button>
-        {block.tree !== null && (
-          <Box width={columns} justifyContent="space-between">
-            <Text wrap="truncate-end">
-              {'  '}
-              {block.tree.title}
-            </Text>
-            <Text>
-              {progressBar(ui, block.tree.parts, 8)}
-              <Text dimColor> {percent(block.tree.progress, block.tree.isDone)}</Text>
-            </Text>
-          </Box>
-        )}
-        <Box width={columns} justifyContent="space-between">
-          <Text wrap="truncate-end" dimColor>
-            {'  '}
-            {block.activeTitle ?? (block.tree === null ? '' : words.status[block.tree.status])}
-          </Text>
-          {block.blocked > 0 && (
-            <Text color="warning" bold>
-              {taskIcons.blocked.icon} {words.status.blocked} {block.blocked}
-            </Text>
+    ...input.blocks.map(block => {
+      const ago = words.ago(input.now - block.lastChangeAt)
+      const tag = block.isThisSession ? `  ${words.thisSessionTag}` : ''
+      const mark = `${sessionIcons[block.state].icon} `
+      const blocked = `${taskIcons.blocked.icon} ${words.status.blocked} ${block.blocked}`
+      return (
+        <Box flexDirection="column" width={columns} marginTop={1}>
+          {tableRow(
+            ui,
+            columns,
+            <Button key={`session:${block.sessionId}`} plain onPress={() => open(block.sessionId)}>
+              {icon(ui, sessionIcons[block.state])} <Text bold>{cutToCells(block.project, roomLeft(columns, cellWidth(mark + tag), cellWidth(ago)))}</Text>
+              {tag !== '' && <Text dimColor>{tag}</Text>}
+            </Button>,
+            <Text dimColor>{ago}</Text>,
+          )}
+          {block.tree !== null &&
+            tableRow(
+              ui,
+              columns,
+              <Text wrap="truncate-end">
+                {indent}
+                {cutToCells(block.tree.title, roomLeft(columns, cellWidth(indent), SMALL_BAR_CELLS))}
+              </Text>,
+              smallBar(ui, block.tree.parts, progressOf(block)),
+            )}
+          {tableRow(
+            ui,
+            columns,
+            <Text wrap="truncate-end" dimColor>
+              {indent}
+              {cutToCells(leafOf(block), roomLeft(columns, cellWidth(indent), block.blocked > 0 ? cellWidth(blocked) : 0))}
+            </Text>,
+            block.blocked > 0 && (
+              <Text color="warning" bold>
+                {blocked}
+              </Text>
+            ),
           )}
         </Box>
-      </Box>
-    )),
+      )
+    }),
   ]
 }

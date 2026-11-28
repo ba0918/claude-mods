@@ -5,7 +5,8 @@ import { parseTasksResult } from '../model/tools'
 import type { Dictionary } from './look'
 import { percent, taskIcons } from './look'
 import { doneText } from './derive'
-import { icon, progressBar } from './pieces'
+import { cellWidth, cutToCells, roomLeft } from './cells'
+import { icon, progressBar, tableRow } from './pieces'
 import type { Table } from './pieces'
 
 /** The summary a `tasks` call's stored output carries, whatever form the engine hands it in. */
@@ -28,39 +29,48 @@ export function cardBlock(ui: Table, data: NonNullable<ReturnType<typeof summary
   const { summary } = data
   const width = Math.max(20, Math.min(72, columns - 2))
   const rule = <Text color="suggestion">▌ </Text>
+  const ruled = cellWidth('▌ ')
   const before = percent(summary.before, summary.wasDone)
   const after = percent(summary.after, data.isDone)
+  const change = before === after ? after : `${before} → ${after}`
   const rest = summary.total - summary.tasks.length
   return (
     <Box flexDirection="column" width={width}>
-      <Box width={width} justifyContent="space-between">
+      {tableRow(
+        ui,
+        width,
         <Text wrap="truncate-end">
           {rule}
-          <Text bold>{summary.title}</Text>
-        </Text>
+          <Text bold>{cutToCells(summary.title, roomLeft(width, ruled, cellWidth(change)))}</Text>
+        </Text>,
         <Text>
           {before !== after && <Text dimColor>{before} → </Text>}
           <Text bold>{after}</Text>
-        </Text>
-      </Box>
+        </Text>,
+      )}
       <Box width={width}>
         {rule}
         {progressBar(ui, data.parts, width - 2)}
       </Box>
       {summary.tasks.map(task => {
         const look = taskIcons[task.status]
-        const done = doneText(task)
-        return (
-          <Box width={width} justifyContent="space-between">
-            <Text wrap="truncate-end">
-              {rule}
-              {icon(ui, look)} <Text>{task.title}</Text>
-              {task.note !== '' && <Text dimColor>{'  '}{task.note}</Text>}
-            </Text>
-            <Text color={look.color} dimColor={look.color === undefined}>
-              {done ?? words.status[task.status]}
-            </Text>
-          </Box>
+        const label = doneText(task) ?? words.status[task.status]
+        // The title is cut first to the room; the note then takes what is left of it.
+        const room = roomLeft(width, ruled + cellWidth(`${look.icon} `), cellWidth(label))
+        const title = cutToCells(task.title, room)
+        const noteRoom = room - cellWidth(title) - 2
+        const note = task.note === '' || noteRoom <= 0 ? '' : cutToCells(task.note, noteRoom)
+        return tableRow(
+          ui,
+          width,
+          <Text wrap="truncate-end">
+            {rule}
+            {icon(ui, look)} <Text>{title}</Text>
+            {note !== '' && <Text dimColor>{'  '}{note}</Text>}
+          </Text>,
+          <Text color={look.color} dimColor={look.color === undefined}>
+            {label}
+          </Text>,
         )
       })}
       {rest > 0 && (

@@ -61,3 +61,16 @@ export function cutToCells(text: string, width: number): string {
   }
   return `${kept}…`
 }
+
+/** The text right-aligned in a column of `width` cells: spaces before it, none after. */
+export function alignRight(text: string, width: number): string {
+  return ' '.repeat(Math.max(0, width - cellWidth(text))) + text
+}
+
+/** Cells between a row's left part and its right column. */
+export const GAP = 2
+
+/** Cells left for a row's cut text in `width`, once its fixed cells and a right column of `right` cells are taken. */
+export function roomLeft(width: number, fixed: number, right: number): number {
+  return Math.max(1, width - fixed - (right > 0 ? GAP + right : 0))
+}

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'claude-code/testing'
-import { cellWidth, cutToCells } from '../hooks/view/cells'
+import { GAP, alignRight, cellWidth, cutToCells, roomLeft } from '../hooks/view/cells'
 
 describe('cell width', () => {
   test('ASCII and the glyphs the views draw take one cell each', () => {
@@ -50,5 +50,19 @@ describe('cutting to a width', () => {
     expect(cutToCells('Auth', 0)).toBe('')
     expect(cutToCells('Auth', 1)).toBe('…')
     expect(cutToCells('', 0)).toBe('')
+  })
+})
+
+describe('columns', () => {
+  test('a right-aligned text ends at the column edge and takes the whole column', () => {
+    expect(alignRight('2/3', 9)).toBe('      2/3')
+    expect(cellWidth(alignRight('完了', 9))).toBe(9)
+    expect(alignRight('blocked', 3)).toBe('blocked')
+  })
+
+  test('the room left for a cut text keeps a gap before the right column, and never falls below one cell', () => {
+    expect(roomLeft(58, 10, 0)).toBe(48)
+    expect(roomLeft(58, 10, 9)).toBe(58 - 10 - 9 - GAP)
+    expect(roomLeft(10, 10, 9)).toBe(1)
   })
 })
