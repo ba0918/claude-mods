@@ -154,7 +154,8 @@ export const register: Register = (on, options) => {
     const words = dictionary(settings.language)
     if (session.kind === 'unavailable') return storageLine(ui, words, e.props.bodyColumns)
     if (session.kind !== 'ok' || session.view === undefined) return next(e)
-    const frame = await getMotion($)
+    // Only a drawing that can move reads the frame, so a still one is not redrawn with it.
+    const frame = session.view.active.length > 0 ? await getMotion($) : null
     return barRow(ui, { view: session.view, others: othersCounts(session), columns: e.props.bodyColumns, words, frame: frame ?? undefined })
   })
 
@@ -172,7 +173,7 @@ export const register: Register = (on, options) => {
     const session = await sessionView($, settings)
     if (session.kind === 'none') return next(e)
     const view = await getView($)
-    const frame = session.kind === 'ok' ? await getMotion($) : null
+    const frame = session.kind === 'ok' && view.tab === 'this' && view.details === null ? await getMotion($) : null
     const actions: PanelActions = {
       showTree: treeId => void changeView($, value => ({ ...value, viewedTree: treeId, details: null })),
       openPlan: () => void changeView($, value => ({ ...value, isPlanOpen: true })),

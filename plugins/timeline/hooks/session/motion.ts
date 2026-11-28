@@ -24,9 +24,10 @@ export async function startMotion($: EngineInterface): Promise<void> {
 
 /** Stops the motion: the main turn has ended, or another session is bound. */
 export async function stopMotion($: EngineInterface): Promise<void> {
+  // The frame is cleared before the handle, so an entry point in between finds a handle and starts no second timer.
+  await changeMotion($, () => null)
   timer?.cancel()
   timer = undefined
-  await changeMotion($, () => null)
 }
 
 /**
