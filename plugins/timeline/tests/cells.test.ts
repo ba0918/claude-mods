@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'claude-code/testing'
-import { GAP, alignRight, cellWidth, cutSegments, cutToCells, roomLeft } from '../hooks/view/cells'
+import { GAP, alignRight, cellWidth, cutToCells, roomLeft } from '../hooks/view/cells'
 
 describe('cell width', () => {
   test('ASCII and the glyphs the views draw take one cell each', () => {
@@ -64,16 +64,5 @@ describe('columns', () => {
     expect(roomLeft(58, 10, 0)).toBe(48)
     expect(roomLeft(58, 10, 9)).toBe(58 - 10 - 9 - GAP)
     expect(roomLeft(10, 10, 9)).toBe(1)
-  })
-})
-
-describe('cutting parts of one line', () => {
-  test('parts that fit are returned unchanged', () => {
-    expect(cutSegments(['▶ ', 'Retry', '   Auth'], 20)).toEqual(['▶ ', 'Retry', '   Auth'])
-  })
-
-  test('the line is cut where the width ends: the part there ends with an ellipsis and the later parts are empty', () => {
-    expect(cutSegments(['▶ ', 'Retry on expiry', '   Auth overhaul'], 10)).toEqual(['▶ ', 'Retry o…', ''])
-    expect(cutSegments(['▶ ', 'トークン', '   Auth'], 7)).toEqual(['▶ ', 'トー…', ''])
   })
 })

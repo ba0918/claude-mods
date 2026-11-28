@@ -131,6 +131,31 @@ describe('bar', () => {
     }
   })
 
+  test('at every width only the titles are cut: the done figures and how many more stay whole', async ($, on) => {
+    installWorld(on)
+    await start($)
+    await call($, 'mcp__timeline__tree', { action: 'start', title: 'トークンの有効期限が切れたときに利用者がログアウトされないようにする', description: 'Stop logouts.' })
+    await call($, 'mcp__timeline__tasks', {
+      tasks: [
+        { id: 'retry', title: 'Retry on expiry with a backoff that doubles each time', status: 'active', done: [1, 3] },
+        { id: 'key', title: 'Issue key', status: 'active' },
+        { id: 'docs', title: 'Write docs', status: 'active' },
+      ],
+    })
+    const more = dictionary('en').more(2)
+    for (const surface of SURFACES) {
+      for (let columns = 50; columns <= 140; columns++) {
+        const ui = await $.ui.mount({ plugin: 'timeline', surface, component: 'AbovePrompt', props: { ...BAR_PROPS, bodyColumns: columns } })
+        const row = partsOf(await ui.drawn())
+        expectTableRow(row, columns)
+        expect(row.left).toContain(' 1/3 ')
+        expect(row.left).toContain(more)
+        expect(row.left.indexOf(more)).toBeGreaterThan(row.left.indexOf(' 1/3 '))
+        await ui.unmount()
+      }
+    }
+  })
+
   test('two leaf updates during a turn show two new changes, and after the next prompt none', async ($, on) => {
     const world = installWorld(on)
     await start($)

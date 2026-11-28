@@ -63,28 +63,26 @@ export function cutToCells(text: string, width: number): string {
 }
 
 /**
- * Parts of one line cut to at most `width` cells as one text: the part where
- * the width ends is cut with `…`, and every part after it is empty.
+ * A line of a title, figures after it and a trailing title, fitted to `width`
+ * cells. The figures are kept whole. The title is cut first, down to `floor`
+ * cells; then the trailing title, `separator` included, is cut, or dropped when
+ * nothing of it would show; then the title is cut below the floor.
  */
-export function cutSegments(parts: readonly string[], width: number): string[] {
-  if (cellWidth(parts.join('')) <= width) return [...parts]
-  let room = Math.max(0, width - 1)
-  let isCut = false
-  return parts.map(part => {
-    if (isCut) return ''
-    if (cellWidth(part) <= room) {
-      room -= cellWidth(part)
-      return part
-    }
-    isCut = true
-    let kept = ''
-    for (const char of part) {
-      if (charWidth(char) > room) break
-      kept += char
-      room -= charWidth(char)
-    }
-    return `${kept}…`
-  })
+export function fitTitles(
+  line: { title: string; figures: string; trailing: string; separator: string },
+  width: number,
+  floor: number,
+): { title: string; trailing: string } {
+  const trailing = line.trailing === '' ? '' : `${line.separator}${line.trailing}`
+  const room = width - cellWidth(line.figures)
+  if (cellWidth(line.title) + cellWidth(trailing) <= room) return { title: line.title, trailing }
+  const titleRoom = Math.min(room, Math.max(Math.min(floor, cellWidth(line.title)), room - cellWidth(trailing)))
+  const title = cutToCells(line.title, Math.max(0, titleRoom))
+  const trailingRoom = room - cellWidth(title)
+  if (trailing === '' || trailingRoom >= cellWidth(trailing)) return { title, trailing }
+  // A separator and an ellipsis alone say nothing: the trailing title is dropped then.
+  if (trailingRoom < cellWidth(line.separator) + 2) return { title, trailing: '' }
+  return { title, trailing: `${line.separator}${cutToCells(line.trailing, trailingRoom - cellWidth(line.separator))}` }
 }
 
 /** The text right-aligned in a column of `width` cells: spaces before it, none after. */

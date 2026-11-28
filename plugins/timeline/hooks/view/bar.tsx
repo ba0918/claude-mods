@@ -2,7 +2,7 @@
 import type { Dictionary } from './look'
 import { activeLook, newIcon, percent, sessionIcons, taskIcons } from './look'
 import { valueText } from './derive'
-import { cellWidth, cutSegments, roomLeft } from './cells'
+import { cellWidth, fitTitles, roomLeft } from './cells'
 import type { TreeView } from './derive'
 import { icon, progressBar } from './pieces'
 import type { Table } from './pieces'
@@ -17,6 +17,8 @@ export type BarInput = {
 }
 
 const GAP_TEXT = '   '
+/** The cells the leaf title keeps before the tree title is cut. */
+const LEAF_TITLE_FLOOR = 20
 
 export function barRow(ui: Table, { view, others, columns, words, frame }: BarInput) {
   const { Box, Text } = ui
@@ -42,11 +44,15 @@ export function barRow(ui: Table, { view, others, columns, words, frame }: BarIn
   const value = leaf === undefined ? undefined : valueText(leaf, words.status)
   const more = view.active.length - 1
   const look = leaf === undefined ? taskIcons[view.status] : activeLook(frame)
-  const [title = '', done = '', rest = '', treeTitle = ''] = cutSegments(
+  const done = leaf === undefined || value === undefined ? '' : ` ${value}`
+  const rest = leaf !== undefined && more > 0 ? `${GAP_TEXT}${words.more(more)}` : ''
+  // Only the titles are cut: the figures and how many more are kept whole.
+  const { title, trailing: treeTitle } = fitTitles(
     leaf === undefined
-      ? [view.tree.title]
-      : [leaf.title, value === undefined ? '' : ` ${value}`, more > 0 ? `${GAP_TEXT}${words.more(more)}` : '', `${GAP_TEXT}${view.tree.title}`],
+      ? { title: view.tree.title, figures: '', trailing: '', separator: '' }
+      : { title: leaf.title, figures: done + rest, trailing: view.tree.title, separator: GAP_TEXT },
     roomLeft(columns, cellWidth(`${look.icon} `), rightWidth),
+    LEAF_TITLE_FLOOR,
   )
   return (
     <Box width={columns} justifyContent="space-between">
