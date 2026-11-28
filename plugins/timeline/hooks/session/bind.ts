@@ -6,7 +6,7 @@ import { parse } from '../model/stored'
 import type { StoredFile } from '../model/stored'
 import { measureAll } from '../model/tasks'
 import { toolSpecs } from '../model/specs'
-import { changeActivity, changeBinding, changeReceipts, getBinding, idleActivity, latestRecord, PANE_ID, setRecord, setStorageNoticePending } from '../state'
+import { changeActivity, changeBinding, changeReceipts, changeView, getBinding, idleActivity, initialView, latestRecord, PANE_ID, setRecord, setStorageNoticePending } from '../state'
 import { dictionary } from '../view/look'
 import { refreshOthers } from './others'
 import { changeRecord, deleteOldFiles, fileName, inRecordTurn, persist, sessionsDir } from './storage'
@@ -73,6 +73,7 @@ async function loadSession($: EngineInterface, sessionId: string, settings: Sett
   if (previous !== null && previous.sessionId !== sessionId) await endBinding($)
   await changeReceipts($, () => [])
   await changeActivity($, () => idleActivity)
+  await changeView($, () => initialView)
   await setStorageNoticePending($, false)
   const child = await $.env.get('CLAUDE_CODE_CHILD_SESSION')
   if (child !== undefined && child !== '') {

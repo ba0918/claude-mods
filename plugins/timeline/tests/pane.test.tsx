@@ -135,6 +135,26 @@ describe('this session, docked', () => {
     await ui.unmount()
   })
 
+  test('after /clear the new session is drawn with the plan closed and no task details', async ($, on) => {
+    const world = installWorld(on, { sessionId: 'before-clear' })
+    await start($)
+    await sampleTree($, world)
+    const before = await mountPane($, 'terminal')
+    await pressByText(before, escape(EN.branches(2)))
+    await pressByText(before, /Retry on expiry/, 'last')
+    expect(await before.find({ type: 'Button', text: escape(EN.back) })).toBeDefined()
+    await before.unmount()
+    await $.session.end({ reason: 'clear', sessionId: 'before-clear', resume: {} } as never)
+    world.setSessionId('after-clear')
+    await $.classic.SessionStart({ source: 'clear' })
+    await call($, 'mcp__timeline__tree', { action: 'start', title: 'Next goal', description: 'Other work.' })
+    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'retry', title: 'Retry again' }] })
+    const after = await mountPane($, 'terminal')
+    expect(await after.find({ type: 'Button', text: escape(EN.back) })).toBeUndefined()
+    expect(await after.find({ type: 'Button', text: escape(EN.branches(1)) })).toBeDefined()
+    await after.unmount()
+  })
+
   test("pressing a second tree in the header shows it and leaves the model's selected tree unchanged", async ($, on) => {
     const world = installWorld(on)
     await start($)
