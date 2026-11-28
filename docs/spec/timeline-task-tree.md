@@ -223,20 +223,43 @@ of unfinished leaves; and, for the selected tree, its first 12 unfinished leaves
 `parent`, `title`, `status`, `done` when not `[0, 1]`, and the note cut to 160 characters)
 together with the groups above them. With no tree, nothing is attached.
 
+When no tree has an unfinished leaf, the context also tells the model what to do with the prompt
+it accompanies: add tasks to the tree whose goal the prompt continues, start a new tree when the
+prompt begins another multi-step goal, and leave the trees as they are for a request that takes
+one step. A tree with no task, or whose tasks are all `done` or `retired`, has no unfinished
+leaf. While any tree has an unfinished leaf, the context carries no such sentence.
+
 Success: a prompt submitted in a session with a tree of two unfinished leaves carries a context
-block naming both; in a session with no tree, the prompt carries none from the mod.
+block naming both, without the sentence about finished trees; in a session whose only tree has
+every leaf `done`, the block carries that sentence; in a session with no tree, the prompt
+carries nothing from the mod.
 Counter-example: a turn after compaction in which the model starts a second tree for the same
 goal because it no longer sees the first.
+Counter-example: a session whose trees are all finished, in which the person keeps asking for
+follow-up work and the model records none of it because the state it was given only says that
+everything is done.
 
 ### Reminder
 
-Within one turn of the main conversation, the mod counts model requests since the last
-successful `tasks` call. When the count reaches the [configured number](#settings), the next
-tool result carries one reminder to save progress to the tree, and the count starts again. The
-count also starts again at each new turn. Subagent requests are not counted.
+The mod counts the model requests of the main conversation since the last successful `tasks`
+or `tree` call. The count runs across turns: a new turn does not start it again. Subagent
+requests are not counted.
 
-Success: with the setting at 3, the third request without a `tasks` call is followed by a tool
-result that carries the reminder; a successful `tasks` call before it prevents the reminder.
+Once the count has reached the [configured number](#settings), the first response that asks for
+tools, none of them `tasks` or `tree`, has one reminder to save progress to the tree attached to
+its tool results, and the count starts again. A response that asks for no tool, or that calls
+`tasks` or `tree`, carries no reminder and does not start the count again; a `tasks` or `tree`
+call that succeeds starts it again, so no reminder follows it.
+
+The count is not stored: a session that is started again or resumed counts from zero.
+
+Success: with the setting at 3, a third request that asks for a tool other than `tasks` and
+`tree`, with no successful `tasks` or `tree` call before it, is followed by a tool result that
+carries the reminder; a successful `tasks` or `tree` call before it prevents the reminder.
+Success: with the setting at 3, two turns of two requests each, every request asking for a
+tool other than `tasks` and `tree`, carry the reminder in the second turn.
+Counter-example: a run of short turns that ask for tools other than `tasks` and `tree`, each
+turn below the configured number, in which the reminder never appears however long the run is.
 
 ### Built-in task tools
 
@@ -300,6 +323,9 @@ computations as pure functions, the tools and hooks through the test kit.
   than the conversation's.
 - Including timed reports in this piece of work, or never building them: the trail with notes is
   tried first.
+- Starting the reminder's count again at each turn, as the Harness does: in a run of short turns
+  the count never reaches the configured number, and follow-up work after the trees are finished
+  goes unrecorded.
 
 ## Delegated
 
@@ -307,7 +333,8 @@ Decided without asking because any choice keeps the behaviour above and is cheap
 because it carries the Harness behaviour over as it is:
 
 - The wording of the standing instructions, the reminder and the tool descriptions.
-- The reminder being attached to a tool result, the count restarting after it, and the count
-  restarting each turn.
-- What the state at the start of a turn holds (12 leaves, notes cut to 160 characters).
+- The reminder being attached to a tool result, and the count restarting after it.
+- A successful `tree` call starting the count again, like a successful `tasks` call.
+- What the state at the start of a turn holds (12 leaves, notes cut to 160 characters), and the
+  wording of its sentence about finished trees.
 - Model-facing text being English only.
