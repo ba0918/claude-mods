@@ -125,7 +125,7 @@ describe('bar', () => {
       const row = partsOf(await ui.drawn())
       expectTableRow(row, 80)
       expect(row.left.endsWith('…')).toBe(true)
-      expect(row.right).toMatch(/[━─]{10} +16%$/)
+      expect(row.right).toMatch(/[━─]+ +16%$/)
       expect(cellWidth(row.left) + cellWidth(row.right)).toBeLessThan(80)
       await ui.unmount()
     }

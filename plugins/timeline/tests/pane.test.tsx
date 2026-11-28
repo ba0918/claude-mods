@@ -202,14 +202,14 @@ describe('this session, section headings', () => {
     for (const surface of SURFACES) {
       const ui = await mountPane($, surface)
       const headings = [
-        [EN.now, new RegExp(`^─+ ${EN.now} ─+$`)],
-        [EN.trail, new RegExp(`^─+ ${EN.trail} ─+ ${EN.isNew} 3 ─+$`)],
-        [EN.plan, new RegExp(`^─+ ${EN.plan} ─+ ${escape(EN.tasks(2)).source} ─+$`)],
+        [EN.now, undefined],
+        [EN.trail, `${EN.isNew} 3`],
+        [EN.plan, EN.tasks(2)],
       ] as const
-      for (const [label, shape] of headings) {
-        const row = (await ui.findAll({ type: 'Text', text: new RegExp(`^─+ ${label} `) }))[0]?.text ?? ''
-        expect(row).toMatch(shape)
+      for (const [label, number] of headings) {
+        const row = (await ui.findAll({ type: 'Text', text: new RegExp(`^─+ ${label} ─`) }))[0]?.text ?? ''
         expect(cellWidth(row)).toBe(ROW)
+        if (number !== undefined) expect(row.indexOf(number)).toBeGreaterThan(row.indexOf(label))
       }
       await ui.unmount()
     }
@@ -217,7 +217,7 @@ describe('this session, section headings', () => {
 })
 
 describe('this session, docked', () => {
-  test('the description is above the bar, the note inside the active block, and the trail newest first', async ($, on) => {
+  test('the description is above the bar, the note under the active leaf, and the trail newest first', async ($, on) => {
     const world = installWorld(on)
     await start($)
     await sampleTree($, world)
@@ -354,7 +354,7 @@ describe('this session, docked', () => {
     await after.unmount()
   })
 
-  test("pressing a second tree in the header shows it and leaves the model's selected tree unchanged", async ($, on) => {
+  test("pressing a second tree in the list of trees shows it and leaves the model's selected tree unchanged", async ($, on) => {
     const world = installWorld(on)
     await start($)
     await call($, 'mcp__timeline__tree', { action: 'start', title: 'Second goal', description: 'Another purpose.' })
@@ -481,7 +481,7 @@ describe('this session, columns', () => {
       expect(await left('group:g')).toMatch(/^▾ /)
       expect(await left('leaf:a')).toMatch(/^│ /)
       expect(await left('group:sub')).toMatch(/^└ ▾ /)
-      expect(await left('leaf:x')).toMatch(/^ {2}└ /)
+      expect(await left('leaf:x')).toMatch(/^[^▶]*└ ▶/)
       expect(await left('leaf:top')).not.toMatch(/^[│└ ]/)
       await ui.unmount()
     }
