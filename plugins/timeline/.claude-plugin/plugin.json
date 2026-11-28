@@ -28,7 +28,7 @@
     "requestsBeforeReminder": {
       "type": "number",
       "title": "Requests before a reminder",
-      "description": "Model requests within one turn without a task update before the model is reminded to save progress. A positive integer.",
+      "description": "Model requests without a task or tree update, counted across turns, before the model is reminded to save progress. A positive integer.",
       "default": 24
     },
     "animateWhileWorking": {

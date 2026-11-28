@@ -25,20 +25,23 @@ export async function promptContext($: EngineInterface, binding: TimelineBinding
   return record === null ? undefined : turnContext(record)
 }
 
-/** A new turn of the main conversation starts the request count again. */
+const savingTools: ReadonlySet<string> = new Set(['mcp__timeline__tasks', 'mcp__timeline__tree'])
+
+/** A successful `tasks` or `tree` call, or a reminder given, starts the request count again. */
 export async function restartCount($: EngineInterface): Promise<void> {
   await changeActivity($, activity => ({ ...activity, requestsSinceUpdate: 0 }))
 }
 
 /**
- * Counts one request of the main conversation; at the setting's count, on a
- * response that asks for a tool, appends one reminder the model reads behind
- * that tool's result, and starts the count again.
+ * Counts one request of the main conversation, across turns; once the count
+ * has reached the setting, on a response that asks for tools and calls
+ * neither `tasks` nor `tree`, appends one reminder the model reads behind
+ * those tools' results, and starts the count again.
  */
 export async function countRequest($: EngineInterface, settings: Settings, toolUses: readonly { name: string }[]): Promise<void> {
   const activity = await changeActivity($, value => ({ ...value, requestsSinceUpdate: value.requestsSinceUpdate + 1 }))
   if (activity.requestsSinceUpdate < settings.requestsBeforeReminder) return
-  if (toolUses.length === 0 || toolUses.some(use => use.name === 'mcp__timeline__tasks')) return
+  if (toolUses.length === 0 || toolUses.some(use => savingTools.has(use.name))) return
   await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: reminderText }] } })
   await restartCount($)
 }

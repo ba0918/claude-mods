@@ -68,8 +68,9 @@ In `/config`:
 | Animate while working | on, off | on |
 
 The language changes only what the mod draws; task text is shown as the model wrote it. The
-reminder asks the model to save its progress after that many requests within one turn without a
-task update. With animation off, nothing moves: active tasks keep their `▶` icon.
+reminder asks the model to save its progress after that many requests without a task or tree
+update, counted across turns. With animation off, nothing moves: active tasks keep their `▶`
+icon.
 
 ## Credits
 

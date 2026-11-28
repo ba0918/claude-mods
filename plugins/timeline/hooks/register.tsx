@@ -5,7 +5,7 @@ import { builtinTaskTools, isPersonsPrompt, SECTION_ID, standingInstructions } f
 import { settingsOf } from './model/settings'
 import { noteActivity } from './session/activity'
 import { bind, endBinding, openPane } from './session/bind'
-import { countRequest, promptContext, restartCount } from './session/guide'
+import { countRequest, promptContext } from './session/guide'
 import { startMotion, stopMotion } from './session/motion'
 import { serveTool } from './session/serve'
 import { noteTranscript } from './session/transcript'
@@ -81,7 +81,6 @@ export const register: Register = (on, options) => {
   on('turn.start', async ($, e, next) => {
     if (e.agentId !== undefined) return next(e)
     const binding = await bind($, settings)
-    if (binding.isWorking) await restartCount($)
     await noteActivity($, settings, 'turn-start')
     if (binding.isWorking && settings.animateWhileWorking) await startMotion($)
     return next(e)
