@@ -179,12 +179,14 @@ Judgments the specifications do not make. Each is what the plan chose, why, wher
 is, and what the person would say to overturn it.
 
 1. **Deleting a file runs a host command.** `$.fs` has no delete, so an old file is removed with
-   `$.process.run(["rm", "-f", "--", path])`, or `["cmd", "/c", "del", "/f", "/q", path]` where
-   `$.session.machine()` reports Windows. A failed or impossible removal leaves the file; the
-   next session start tries again. Why: it is the only removal the API offers. Evidence: the
-   `fs` noun in `types/claude-code.d.ts` (methods read, write, list, exists, stat, ancestors) and
-   the `process` noun beside it. Overturn: "do not run commands from the mod; leave old files
-   until Claude Code offers a delete".
+   `$.process.run(["rm", "-f", "--", path])`. Where `$.session.machine()` reports Windows, no
+   command runs and the file is left, since no removal command was checked there. Only a file
+   whose name is a session id (letters, digits and hyphens, then `.json`) is considered. A failed
+   or impossible removal leaves the file; the next session start tries again. Why: it is the only
+   removal the API offers. Evidence: the `fs` noun in `types/claude-code.d.ts` (methods read,
+   write, list, exists, stat, ancestors) and the `process` noun beside it. Overturn: "do not run
+   commands from the mod; leave old files until Claude Code offers a delete", or "delete old files
+   on Windows too", which needs a removal checked on a Windows machine.
 2. **The removal itself is checked by the person; the choice of files is tested.** A test can
    show which files the rule picks; it cannot show a file gone without asserting the mod's
    internal command, which the specification does not declare. So the choice is a pure function
