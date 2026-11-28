@@ -139,8 +139,11 @@ Facts established by reading the types and by throwaway probes:
 - Turns: `turn.start` and `turn.complete` carry `agentId` for a subagent and none for the main
   conversation. `turn.step` is raised for each model request and is a streaming event: its hook
   must be an async generator (`async function* ($, e, next) { return yield* next(e) }`).
-- Permission dialog: `tool.check` answering `ask` and then `classic.PermissionRequest` mark a
-  dialog opening. `classic.PermissionRequest` carries `tool_name` and `tool_input` but no
+- Permission dialog: `tool.check` answering `ask` and then a `classic.PermissionRequest` whose
+  answer from the rest of the chain carries no `decision` mark a dialog opening; a
+  `PermissionRequest` hook beneath that answers with a `decision` (allow or deny) shows no
+  dialog. `next(e)` of `classic.PermissionRequest` resolves while the dialog is still on screen,
+  so reading the answer does not wait for the person. `classic.PermissionRequest` carries `tool_name` and `tool_input` but no
   `tool_use_id`. No event marks the dialog closing except `tool.run` of the allowed call, which
   the mod does not hook (the cost above); `classic.PostToolUse`, `classic.PostToolUseFailure`
   and `classic.PermissionDenied` fire when a call ends, fails or is refused, each with
@@ -229,8 +232,9 @@ is, and what the person would say to overturn it.
    says "at session start", and each of these starts a session in the glossary's sense.
    Overturn: "only at process start".
 7. **Awaiting permission ends when the call that asked ends, with no hook on other tools.** The
-   state becomes awaiting permission at `classic.PermissionRequest` (main conversation or
-   subagent: either dialog stops the session). The mod remembers each open request by tool name
+   state becomes awaiting permission at a `classic.PermissionRequest` whose answer from the rest
+   of the chain carries no `decision` (main conversation or subagent: either dialog stops the
+   session); a request a hook beneath answers opens no dialog and changes nothing. The mod remembers each open request by tool name
    and input, since the request event has no `tool_use_id`, and by the loop that asked (the
    classic hook input's `agent_id`; absent for the main conversation). A request closes at the
    `classic.PostToolUse`, `classic.PostToolUseFailure` or `classic.PermissionDenied` of the same
