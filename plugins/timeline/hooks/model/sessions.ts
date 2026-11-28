@@ -35,9 +35,14 @@ export function lastChangeOf(trees: readonly Tree[]): number {
   return newest
 }
 
+/** The ids of the tree's groups: the tasks with a child that is not retired. */
+export function groupIdsOf(tree: Tree): Set<string | null> {
+  return new Set(tree.tasks.filter(task => task.status !== 'retired').map(task => task.parent))
+}
+
 export function leavesOf(tree: Tree) {
-  const parents = new Set(tree.tasks.filter(task => task.status !== 'retired').map(task => task.parent))
-  return tree.tasks.filter(task => task.status !== 'retired' && !parents.has(task.id))
+  const groups = groupIdsOf(tree)
+  return tree.tasks.filter(task => task.status !== 'retired' && !groups.has(task.id))
 }
 
 function blockOf(file: StoredFile, isThisSession: boolean): SessionBlock {

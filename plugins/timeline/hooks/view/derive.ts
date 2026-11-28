@@ -1,5 +1,5 @@
 // What the views show, computed from a session's record: pure.
-import { leavesOf } from '../model/sessions'
+import { groupIdsOf, leavesOf } from '../model/sessions'
 import { measureAll } from '../model/tasks'
 import type { Parts, Revision, Status, Task, Tree } from '../model/tasks'
 
@@ -35,7 +35,7 @@ const sameDone = (a: Revision['done'], b: Revision['done']) => a[0] === b[0] && 
  * not entries.
  */
 export function trailOf(tree: Tree, lastPromptAt: number | null): TrailEntry[] {
-  const parents = new Set(tree.tasks.map(task => task.parent))
+  const groups = groupIdsOf(tree)
   const changes: (TrailEntry & { kind: 'change' })[] = []
   const added = new Map<number, number>()
   for (const task of tree.tasks) {
@@ -44,7 +44,7 @@ export function trailOf(tree: Tree, lastPromptAt: number | null): TrailEntry[] {
       if (revision.isDerived) return
       const previous = index > 0 ? task.history[index - 1] : undefined
       if (previous === undefined) added.set(revision.at, (added.get(revision.at) ?? 0) + 1)
-      if (parents.has(task.id)) return
+      if (groups.has(task.id)) return
       const isChange =
         previous === undefined ? revision.status !== 'pending' : previous.status !== revision.status || !sameDone(previous.done, revision.done)
       if (isChange) own.push({ kind: 'change', task, revision, index, previous, isNew: isNewRevision(revision, lastPromptAt), isLatest: false })

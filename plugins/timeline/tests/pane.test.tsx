@@ -132,6 +132,23 @@ describe('this session, the trail', () => {
       await ui.unmount()
     }
   })
+
+  test('a task whose children are all retired is a leaf: its changes are new trail entries', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await call($, 'mcp__timeline__tree', { action: 'start', title: 'Auth overhaul', description: 'Stop users being logged out.' })
+    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'g', title: 'Group G' }, { id: 'c', title: 'Child C', parent: 'g' }] })
+    await world.clock.advance(60_000)
+    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'c', status: 'retired', note: 'Not needed' }] })
+    await $.prompt.submit({ text: 'go on', wait: false, origin: { kind: 'composer' } } as never)
+    await world.clock.advance(60_000)
+    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'g', status: 'active', note: 'Begun G' }] })
+    const ui = await mountPane($, 'terminal')
+    const key = (await keysOf(ui, /^trail:g:/))[0] ?? ''
+    expect((await rowAt(ui, key)).right.trim()).toBe(EN.started)
+    expect(textOf(await ui.drawn(), '\n')).toContain(`${EN.isNew} 1`)
+    await ui.unmount()
+  })
 })
 
 /** The badge: the one run drawn in inverse colours outside the tabs. */
