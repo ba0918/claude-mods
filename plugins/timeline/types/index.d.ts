@@ -71,7 +71,8 @@ export type TimelineReceipt = { id: string; text: string }
 /** What the turn in progress has done, for the reminder and the session state. */
 export type TimelineActivity = {
   isTurnRunning: boolean
-  isAwaitingPermission: boolean
+  /** The calls whose permission dialog is open, by tool name and input; one entry per dialog. */
+  openRequests: readonly string[]
   requestsSinceUpdate: number
 }
 

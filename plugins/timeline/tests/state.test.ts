@@ -39,6 +39,16 @@ describe('session state', () => {
     expect(storedState(world)).toBe('awaiting-input')
   })
 
+  test('another call finishing leaves it awaiting permission; the asked call finishing makes it running', async ($, on) => {
+    const world = await started($, on)
+    await $.turn.start({ text: 'go', turnId: 't1' })
+    await askPermission($)
+    await $.classic.PostToolUse({ tool_name: 'Read', tool_input: { file_path: '/work/project/a.ts' }, tool_response: {}, tool_use_id: 'r1' })
+    expect(storedState(world)).toBe('awaiting-permission')
+    await $.classic.PostToolUse({ tool_name: 'Bash', tool_input: { command: 'make' }, tool_response: {}, tool_use_id: 'b1' })
+    expect(storedState(world)).toBe('running')
+  })
+
   test("a subagent's permission dialog stops the session too", async ($, on) => {
     const world = await started($, on)
     await $.turn.start({ text: 'go', turnId: 't1' })

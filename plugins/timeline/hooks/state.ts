@@ -11,7 +11,7 @@ const recordAtom = atom({ plugin: 'timeline', key: 'record' } as const, null)
 const receiptsAtom = atom({ plugin: 'timeline', key: 'receipts' } as const, [])
 const activityAtom = atom({ plugin: 'timeline', key: 'activity' } as const, {
   isTurnRunning: false,
-  isAwaitingPermission: false,
+  openRequests: [],
   requestsSinceUpdate: 0,
 })
 const storageNoticeAtom = atom({ plugin: 'timeline', key: 'isStorageNoticePending' } as const, false)
@@ -27,7 +27,7 @@ const viewAtom = atom({ plugin: 'timeline', key: 'view' } as const, {
 
 export { PANE_ID } from './model/places'
 
-export const idleActivity: TimelineActivity = { isTurnRunning: false, isAwaitingPermission: false, requestsSinceUpdate: 0 }
+export const idleActivity: TimelineActivity = { isTurnRunning: false, openRequests: [], requestsSinceUpdate: 0 }
 
 export async function getBinding($: EngineInterface): Promise<TimelineBinding | null> {
   return read($, bindingAtom)

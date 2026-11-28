@@ -1,5 +1,6 @@
 import type { Register } from 'claude-code'
 
+import { callKey } from './model/activity'
 import { builtinTaskTools, isPersonsPrompt, SECTION_ID, standingInstructions } from './model/guidance'
 import { settingsOf } from './model/settings'
 import { noteActivity } from './session/activity'
@@ -90,22 +91,22 @@ export const register: Register = (on, options) => {
   })
 
   on('classic.PermissionRequest', async ($, e, next) => {
-    await noteActivity($, settings, 'permission-request')
+    await noteActivity($, settings, 'permission-request', callKey(e.tool_name, e.tool_input))
     return next(e)
   })
 
   on('classic.PostToolUse', async ($, e, next) => {
-    await noteActivity($, settings, 'post-tool-use')
+    await noteActivity($, settings, 'post-tool-use', callKey(e.tool_name, e.tool_input))
     return next(e)
   })
 
   on('classic.PostToolUseFailure', async ($, e, next) => {
-    await noteActivity($, settings, 'post-tool-use-failure')
+    await noteActivity($, settings, 'post-tool-use-failure', callKey(e.tool_name, e.tool_input))
     return next(e)
   })
 
   on('classic.PermissionDenied', async ($, e, next) => {
-    await noteActivity($, settings, 'permission-denied')
+    await noteActivity($, settings, 'permission-denied', callKey(e.tool_name, e.tool_input))
     return next(e)
   })
 
