@@ -9,6 +9,11 @@ describe('percentages and bars', () => {
     expect(percent(0.526, false)).toBe('52%')
   })
 
+  test('a progress of n/100 shows n%', () => {
+    expect(percent(29 / 100, false)).toBe('29%')
+    expect(percent(57 / 100, false)).toBe('57%')
+  })
+
   test('a tree whose only leaf is pending draws a bar of the remainder only', () => {
     const tree = applyBatch({ id: 't', title: 'T', description: 'D', createdAt: 0, tasks: [] }, [{ id: 'a', title: 'A' }], 1).tree
     const parts = measureAll(tree?.tasks ?? []).get(null)?.parts

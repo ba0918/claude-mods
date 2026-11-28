@@ -111,7 +111,8 @@ export function dictionary(language: Language): Dictionary {
 
 /** Progress as a whole percentage, rounded down; 100 only for what is done. */
 export function percent(progress: number, isDone: boolean): string {
-  const value = Math.floor(progress * 100)
+  // The tolerance absorbs the floating-point error of the product, as in 0.29 * 100 = 28.999…
+  const value = Math.floor(progress * 100 + 1e-9)
   return `${isDone ? value : Math.min(99, value)}%`
 }
 
