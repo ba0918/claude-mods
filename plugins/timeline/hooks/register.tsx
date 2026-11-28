@@ -95,9 +95,12 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
+  // A request a hook beneath answers with a decision shows no dialog. The answer
+  // comes back before the person answers a dialog, so reading it does not wait for them.
   on('classic.PermissionRequest', async ($, e, next) => {
-    await noteActivity($, settings, 'permission-request', { agentId: e.agent_id, call: callKey(e.tool_name, e.tool_input) })
-    return next(e)
+    const answer = await next(e)
+    if (answer.decision === undefined) await noteActivity($, settings, 'permission-request', { agentId: e.agent_id, call: callKey(e.tool_name, e.tool_input) })
+    return answer
   })
 
   on('classic.PostToolUse', async ($, e, next) => {

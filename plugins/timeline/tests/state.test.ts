@@ -45,6 +45,14 @@ describe('session state', () => {
     expect(storedState(world)).toBe('awaiting-input')
   })
 
+  test('a request a permission hook answers opens no dialog and leaves it running', async ($, on) => {
+    const world = await started($, on)
+    await $.turn.start({ text: 'go', turnId: 't1' })
+    world.decidePermissions({ behavior: 'allow' })
+    await askPermission($)
+    expect(storedState(world)).toBe('running')
+  })
+
   test('another call finishing leaves it awaiting permission; the asked call finishing makes it running', async ($, on) => {
     const world = await started($, on)
     await $.turn.start({ text: 'go', turnId: 't1' })

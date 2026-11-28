@@ -2,7 +2,7 @@
 // its host answer. Every kit test of a bound session installs it on its `on`.
 import { mock } from 'claude-code/testing'
 import type { MockClock } from 'claude-code/testing'
-import type { On } from 'claude-code'
+import type { On, PermissionRequestDecision } from 'claude-code'
 
 export const CONFIG_DIR = '/config'
 export const PROJECT_DIR = '/work/project'
@@ -36,6 +36,8 @@ export type World = {
   opened: { id: string; title?: string }[]
   /** Texts of the prompts that reached the engine. */
   submitted: string[]
+  /** What a permission hook beneath the mod answers each request with (none: the dialog opens). */
+  decidePermissions: (decision: PermissionRequestDecision | undefined) => void
   /** Tool uses the next `turn.step` response carries (none: a final answer). */
   respondWith: (toolUses: readonly ToolUseReply[]) => void
 }
@@ -61,6 +63,7 @@ export function installWorld(on: On, options: WorldOptions = {}): World {
   let sessionId = options.sessionId ?? 'session-a'
   let sysname = 'Linux'
   let toolUses: readonly ToolUseReply[] = []
+  let permissionDecision: PermissionRequestDecision | undefined
   let held: { suffix: string; released: Promise<boolean> } | undefined
   const world: World = {
     clock,
@@ -99,6 +102,9 @@ export function installWorld(on: On, options: WorldOptions = {}): World {
     commandDescriptions: new Map(),
     opened: [],
     submitted: [],
+    decidePermissions: decision => {
+      permissionDecision = decision
+    },
     respondWith: uses => {
       toolUses = uses
     },
@@ -192,7 +198,7 @@ export function installWorld(on: On, options: WorldOptions = {}): World {
   on('classic.SessionStart', () => ({}))
   on('classic.UserPromptSubmit', () => ({}))
   on('classic.Stop', () => ({}))
-  on('classic.PermissionRequest', () => ({}))
+  on('classic.PermissionRequest', () => (permissionDecision === undefined ? {} : { decision: permissionDecision }))
   on('classic.PermissionDenied', () => ({}))
   on('classic.PostToolUse', () => ({}))
   on('classic.PostToolUseFailure', () => ({}))
