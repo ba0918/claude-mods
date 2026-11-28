@@ -82,11 +82,9 @@ async function applyWrite(
   await changeReceipts($, list => [...list, { id: e.tool_use_id, text: outcome.text }].slice(-RECEIPTS))
   if (name === 'tasks') await changeActivity($, activity => ({ ...activity, requestsSinceUpdate: 0 }))
   // The model selected or started a tree: the pane shows the selected tree again.
-  // Details shown of another session's task are left open: they are not of this tree.
   if (name === 'tree' || next.selected !== record.selected)
-    await changeView($, view => {
-      const details = view.tab === 'all' ? view.details : null
-      return view.viewedTree === null && !view.isTreeListOpen && view.details === details ? view : { ...view, viewedTree: null, isTreeListOpen: false, details }
-    })
+    await changeView($, view =>
+      view.viewedTree === null && !view.isTreeListOpen && view.details === null ? view : { ...view, viewedTree: null, isTreeListOpen: false, details: null },
+    )
   return { reply: { result: outcome.text }, isFirstTree: record.trees.length === 0 && next.trees.length > 0 }
 }

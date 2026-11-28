@@ -360,6 +360,21 @@ describe('this session, trees', () => {
     })
   }
 
+  test("when the model starts a tree while this session's task details are shown from All sessions, the details close and that tree is drawn", async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await threeTrees($, world)
+    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'only', status: 'active', note: 'Begun' }] })
+    const ui = await mountPane($, 'terminal')
+    await pressByText(ui, escape(EN.allSessions))
+    await pressByText(ui, /project/)
+    await pressByText(ui, /Work on Third goal/)
+    expect(textOf(await ui.drawn(), '\n')).not.toContain(EN.trail)
+    await call($, 'mcp__timeline__tree', { action: 'start', title: 'Fourth goal', description: 'Purpose of Fourth goal.' })
+    expect(textOf(await ui.drawn(), '\n')).toContain('Purpose of Fourth goal.')
+    await ui.unmount()
+  })
+
   test('when the model selects a tree while the tree list is open, the list closes and that tree is drawn', async ($, on) => {
     const world = installWorld(on)
     await start($)
