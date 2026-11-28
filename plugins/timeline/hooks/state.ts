@@ -9,11 +9,12 @@ import type { TimelineActivity, TimelineBinding, TimelineOtherSession, TimelineR
 const bindingAtom = atom({ plugin: 'timeline', key: 'binding' } as const, null)
 const recordAtom = atom({ plugin: 'timeline', key: 'record' } as const, null)
 const receiptsAtom = atom({ plugin: 'timeline', key: 'receipts' } as const, [])
-const activityAtom = atom({ plugin: 'timeline', key: 'activity' } as const, {
-  isTurnRunning: false,
-  openRequests: [],
-  requestsSinceUpdate: 0,
-})
+// The shape names the open requests' form, so a value an earlier version kept reads as idle.
+const activityAtom = atom(
+  { plugin: 'timeline', key: 'activity' } as const,
+  { isTurnRunning: false, openRequests: [], requestsSinceUpdate: 0 },
+  { shape: 'activity-by-loop' },
+)
 const storageNoticeAtom = atom({ plugin: 'timeline', key: 'isStorageNoticePending' } as const, false)
 const othersAtom = atom({ plugin: 'timeline', key: 'others' } as const, [])
 const viewAtom = atom({ plugin: 'timeline', key: 'view' } as const, {

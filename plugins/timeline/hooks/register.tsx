@@ -86,32 +86,32 @@ export const register: Register = (on, options) => {
   })
 
   on('turn.complete', async ($, e, next) => {
-    if (e.agentId === undefined) await noteActivity($, settings, 'turn-complete')
+    await noteActivity($, settings, 'turn-complete', { agentId: e.agentId })
     return next(e)
   })
 
   on('classic.PermissionRequest', async ($, e, next) => {
-    await noteActivity($, settings, 'permission-request', callKey(e.tool_name, e.tool_input))
+    await noteActivity($, settings, 'permission-request', { agentId: e.agent_id, call: callKey(e.tool_name, e.tool_input) })
     return next(e)
   })
 
   on('classic.PostToolUse', async ($, e, next) => {
-    await noteActivity($, settings, 'post-tool-use', callKey(e.tool_name, e.tool_input))
+    await noteActivity($, settings, 'post-tool-use', { agentId: e.agent_id, call: callKey(e.tool_name, e.tool_input) })
     return next(e)
   })
 
   on('classic.PostToolUseFailure', async ($, e, next) => {
-    await noteActivity($, settings, 'post-tool-use-failure', callKey(e.tool_name, e.tool_input))
+    await noteActivity($, settings, 'post-tool-use-failure', { agentId: e.agent_id, call: callKey(e.tool_name, e.tool_input) })
     return next(e)
   })
 
   on('classic.PermissionDenied', async ($, e, next) => {
-    await noteActivity($, settings, 'permission-denied', callKey(e.tool_name, e.tool_input))
+    await noteActivity($, settings, 'permission-denied', { agentId: e.agent_id, call: callKey(e.tool_name, e.tool_input) })
     return next(e)
   })
 
   on('turn.step', async function* ($, e, next) {
-    if (e.agentId === undefined) await noteActivity($, settings, 'turn-step')
+    await noteActivity($, settings, 'turn-step', { agentId: e.agentId })
     const response = yield* next(e)
     if (e.agentId === undefined) {
       const binding = await bind($, settings)

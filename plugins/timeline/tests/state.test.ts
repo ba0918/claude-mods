@@ -28,6 +28,12 @@ async function askPermission($: Engine, agentId?: string): Promise<void> {
   await $.classic.PermissionRequest({ tool_name: 'Bash', tool_input: { command: 'make' }, ...(agentId === undefined ? {} : { agent_id: agentId }) })
 }
 
+async function step($: Engine, turnId: string, agentId?: string): Promise<void> {
+  const stream = $.turn.step({ turnId, index: 1, model: 'm', messageCount: 1, ...(agentId === undefined ? {} : { agentId }) })
+  let next = await stream.next()
+  while (next.done !== true) next = await stream.next()
+}
+
 describe('session state', () => {
   test('a permission dialog makes it awaiting permission; the turn ending, awaiting input', async ($, on) => {
     const world = await started($, on)
@@ -54,6 +60,32 @@ describe('session state', () => {
     await $.turn.start({ text: 'go', turnId: 't1' })
     await askPermission($, 'agent-1')
     expect(storedState(world)).toBe('awaiting-permission')
+  })
+
+  test("the main conversation going on leaves a subagent's dialog open; that subagent's next step or end closes it", async ($, on) => {
+    const world = await started($, on)
+    await $.turn.start({ text: 'go', turnId: 't1' })
+    await askPermission($, 'agent-1')
+    await step($, 't1')
+    expect(storedState(world)).toBe('awaiting-permission')
+    await step($, 'sub-1', 'agent-1')
+    expect(storedState(world)).toBe('running')
+    await askPermission($, 'agent-1')
+    expect(storedState(world)).toBe('awaiting-permission')
+    await $.turn.complete({ turnId: 'sub-1', reason: 'completed', agentId: 'agent-1' } as never)
+    expect(storedState(world)).toBe('running')
+  })
+
+  test("a subagent going on leaves the main conversation's dialog open", async ($, on) => {
+    const world = await started($, on)
+    await $.turn.start({ text: 'go', turnId: 't1' })
+    await askPermission($)
+    await step($, 'sub-1', 'agent-1')
+    expect(storedState(world)).toBe('awaiting-permission')
+    await $.turn.complete({ turnId: 'sub-1', reason: 'completed', agentId: 'agent-1' } as never)
+    expect(storedState(world)).toBe('awaiting-permission')
+    await step($, 't1')
+    expect(storedState(world)).toBe('running')
   })
 
   test('the turn ending with the tree done makes it every task done', async ($, on) => {

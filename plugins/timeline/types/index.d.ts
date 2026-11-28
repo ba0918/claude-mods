@@ -68,11 +68,14 @@ export type TimelineBinding = {
 /** The result of a `tree` or `tasks` call already applied, by tool-use id. */
 export type TimelineReceipt = { id: string; text: string }
 
+/** An open permission dialog: the loop that asked (null: the main conversation) and its call, by tool name and input. */
+export type TimelineOpenRequest = { agentId: string | null; call: string }
+
 /** What the turn in progress has done, for the reminder and the session state. */
 export type TimelineActivity = {
   isTurnRunning: boolean
-  /** The calls whose permission dialog is open, by tool name and input; one entry per dialog. */
-  openRequests: readonly string[]
+  /** The calls whose permission dialog is open; one entry per dialog. */
+  openRequests: readonly TimelineOpenRequest[]
   requestsSinceUpdate: number
 }
 
@@ -101,7 +104,7 @@ declare module 'claude-code' {
       binding: TimelineBinding | null
       record: TimelineRecord | null
       receipts: readonly TimelineReceipt[]
-      activity: TimelineActivity
+      activity: Shaped<TimelineActivity>
       isStorageNoticePending: boolean
       others: readonly TimelineOtherSession[]
       view: TimelineView
