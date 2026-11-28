@@ -22,12 +22,16 @@ Answer `y` to add the marketplace, then choose a scope.
 - **The bar** above the prompt: the task in progress, the tree's title, the number of new
   changes since your last prompt, blocked tasks, how many of your other sessions are waiting for
   a permission answer (`?`) or for your prompt (`❯`), and the tree's progress.
-- **The pane** (`/timeline`): the tree's purpose, progress, the active and blocked tasks with
-  their notes, the trail of changes newest first, and the plan. Press a task or a trail entry to
-  read its details. The All sessions tab lists every live session that has a tree; press one to
-  read its tree.
+- **The pane** (`/timeline`): whether the session is running or waiting for your input or a
+  permission answer, the tree's purpose and progress, the active and blocked tasks with their
+  notes, the trail of what happened (tasks started, finished, blocked, progress made, tasks
+  added) newest first, and the plan. Press a task or a trail entry to read its details. The All
+  sessions tab lists every live session that has a tree; press one to read its tree.
 - **A card** under each task update in the conversation: what changed and the progress before
   and after.
+
+While the model is working on a turn, the icon of each active task turns and a bright cell
+moves along the progress bar, in the bar and in the pane; they stop when the turn ends.
 
 The pane opens by itself when the first tree is created, or when a session starts or resumes
 with a stored tree, on a terminal at least 144 columns wide. Below that width, open it with
@@ -58,10 +62,11 @@ In `/config`:
 | Keep built-in task tools | on, off | off |
 | Open the pane automatically | on, off | on |
 | Requests before a reminder | a positive integer | 24 |
+| Animate while working | on, off | on |
 
 The language changes only what the mod draws; task text is shown as the model wrote it. The
 reminder asks the model to save its progress after that many requests within one turn without a
-task update.
+task update. With animation off, nothing moves: active tasks keep their `▶` icon.
 
 ## Credits
 
