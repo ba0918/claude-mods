@@ -316,15 +316,14 @@ function header(ui: Table, view: TreeView, input: ThisSessionInput, actions: Pan
   ]
 }
 
-/** The tree's progress bar across the row, the percentage at its right. */
+/** The tree's progress bar and the percentage at its right, as one table row: the bar takes the row less the percentage's column and the gap. */
 function barWithPercent(ui: Table, view: TreeView, width: number, frame: number | undefined) {
   const { Text } = ui
-  const figure = ` ${alignRight(percent(view.progress, view.isDone), PERCENT_CELLS)}`
-  return (
-    <Text>
-      {progressBar(ui, view.parts, width - cellWidth(figure), frame)}
-      <Text bold>{figure}</Text>
-    </Text>
+  return tableRow(
+    ui,
+    width,
+    <Text wrap="truncate-end">{progressBar(ui, view.parts, roomLeft(width, 0, PERCENT_CELLS), frame)}</Text>,
+    <Text bold>{alignRight(percent(view.progress, view.isDone), PERCENT_CELLS)}</Text>,
   )
 }
 

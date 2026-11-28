@@ -182,16 +182,23 @@ describe('this session, the top', () => {
     await ui.unmount()
   })
 
-  test('the progress bar has the percentage at its right', async ($, on) => {
-    const world = installWorld(on)
-    await start($)
-    await sampleTree($, world)
-    const ui = await mountPane($, 'terminal')
-    const bar = (await ui.findAll({ type: 'Text', text: /^[━─]+ +\d+%$/ }))[0]?.text ?? ''
-    expect(bar).toMatch(/ 33%$/)
-    expect(cellWidth(bar)).toBe(ROW)
-    await ui.unmount()
-  })
+  for (const placement of ['dock', 'inline'] as const) {
+    test(`${placement === 'dock' ? 'docked' : 'inline'}, the progress bar and its percentage at its right are one table row`, async ($, on) => {
+      const world = installWorld(on)
+      await start($)
+      await sampleTree($, world)
+      for (const surface of SURFACES) {
+        const ui = await mountPane($, surface, placement)
+        const drawn = await ui.drawn()
+        const row = rowsWhere(drawn, row => /^[━─]+$/.test(row.left))[0]
+        if (row === undefined) throw new Error('no row with the bar at its left')
+        expectTableRow(row, ROW)
+        expect(row.left).toMatch(/^[━─]+$/)
+        expect(row.right.trim()).toBe('33%')
+        await ui.unmount()
+      }
+    })
+  }
 })
 
 describe('this session, section headings', () => {
@@ -367,6 +374,12 @@ describe('this session, docked', () => {
     await ui.unmount()
   })
 })
+
+/** Every row laid out as a table row (a Box spreading its parts) whose parts satisfy `test`, in document order. */
+function rowsWhere(node: unknown, test: (row: ReturnType<typeof partsOf>) => boolean): ReturnType<typeof partsOf>[] {
+  const own = typeof node === 'object' && node !== null && (node as { props?: Record<string, unknown> }).props?.justifyContent === 'space-between' ? [partsOf(node)] : []
+  return [...own.filter(test), ...childrenOf(node).flatMap(child => rowsWhere(child, test))]
+}
 
 /** The cells a row of the pane spans: the body's 60 columns less the pane's padding of one cell each side. */
 const ROW = 58
