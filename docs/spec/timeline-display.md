@@ -89,8 +89,9 @@ the row is laid out in columns, so that a section reads as a table:
   width, so every right value ends at the same cell and every small bar starts at the same cell.
 - The left text (a title, a note) takes the room that is left and is cut to it, ending with `…`
   when cut. It never wraps and never pushes the right value.
-- Widths are counted in terminal cells: an East Asian wide or fullwidth character is 2 cells,
-  any other character 1.
+- Widths are counted in terminal cells: an East Asian wide or fullwidth character is 2 cells, a
+  character the terminal gives no cell (a combining mark, a zero-width space or joiner, a
+  variation selector) is 0, and any other character is 1.
 - A line that belongs to the row above it (a note under a title) starts at the cell where that
   row's title starts.
 
@@ -181,7 +182,7 @@ Add refresh, and migrate existing tokens.
 ⠹ Retry on expiry                                    2/3
   Cap at 3 retries. Backoff still to do
 ⠹ Error display
-! Issue production key
+! Issue production key                           blocked
   Waiting for infra approval
 
 ── Trail ───────────────────────────────────── new 2 ──
@@ -207,8 +208,8 @@ Add refresh, and migrate existing tokens.
    leaves that are done, active, pending and blocked, each with icon and label, and paused when
    above zero. This row is the legend for the icons.
 4. **Now**: each active leaf, in tree order: icon, title, and at the right its `done` figures;
-   under it its note, when it has one. Then each blocked leaf the same way, in the blocked
-   colour. The parent's title is not shown here.
+   under it its note, when it has one. Then each blocked leaf in the blocked colour: icon,
+   title, the label `blocked` at the right, and its note under it. The parent's title is not shown here.
 5. **Trail**: what changed, newest first, as many entries as fit, the rest reached by scrolling.
    - An entry is one revision of a leaf that changed its status or its `done`: the time, the
      icon of the status after the change, and the title; at the right, what happened: when the
@@ -269,8 +270,14 @@ All operations read; none changes a task.
   Children are drawn under their group behind a guide line (`│`, and `└` for the last). Retired
   tasks are not shown.
 - **Task details**: pressing a leaf in the Now section or the plan, or a trail entry, shows that
-  task: title, status, description, note, details, and its revisions newest first. A back
-  control returns.
+  task: its icon and title with its status label at the right, and beside the label its `done`
+  figures when it is not done, blocked or paused and they are not `[0, 1]`; then its
+  description, note and details; then its revisions newest first, each laid out as a trail
+  entry is, without dimming and without the new-change rule. A back control returns.
+
+  Only one back control is on screen at a time, and it goes one step back: from task details to
+  the view they were opened from, from the tree list to the tree that was shown, and from
+  another session's view to the session list.
 - **Trees**: when the session has more than one tree, the state row shows which one is drawn
   and how many there are (`2/3`, counted in the order the trees were created), left of the time.
   Pressing it replaces the pane's content with the tree list:
