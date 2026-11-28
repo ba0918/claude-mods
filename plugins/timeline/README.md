@@ -43,8 +43,8 @@ with a stored tree, on a terminal at least 144 columns wide. Below that width, o
 ## How it works
 
 The model gets four tools, `mcp__timeline__tree`, `mcp__timeline__tasks`, `mcp__timeline__pull`
-and `mcp__timeline__read`, and a standing instruction to plan substantive work in a tree and keep
-it up to date. The built-in task tools (`TodoWrite` and the `Task*` tools) are taken out of the
+and `mcp__timeline__read`, and a standing instruction to record in a tree, before starting, any
+request that takes more than about three tool calls, and to keep the tree up to date. The built-in task tools (`TodoWrite` and the `Task*` tools) are taken out of the
 tool list so the record stays in one place. Subagents are not given the tools; the main
 conversation records what it delegates.
 

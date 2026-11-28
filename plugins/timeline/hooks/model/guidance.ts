@@ -10,7 +10,9 @@ export const SECTION_ID = 'timeline:planning'
 /** The standing instructions: the same text whatever the session holds. */
 export const standingInstructions = `## Task planning with timeline
 
-Before substantive multi-step work, reuse the goal's tree or start one with mcp__timeline__tree, stating its purpose in one or two sentences. Group work by deliverable and split large steps into checkable child tasks.
+The person runs several sessions side by side and comes back to this one after being away. The timeline panel is how they see what this session is doing and why; work that is not recorded in a tree is invisible to them.
+
+Whenever a request will take more than about three tool calls, record it before your first other tool call: add tasks with mcp__timeline__tasks to the tree whose goal the request continues, or start a tree with mcp__timeline__tree when it begins another goal, stating its purpose in one or two sentences. This applies to follow-up requests in the middle of a session as much as to the first one, and to investigation and operations work as much as to building. Skip it only for a request that needs no more tool calls than that, such as a question you can answer without research or a change of one or two steps. Group work by deliverable and split large steps into checkable child tasks.
 
 Update leaves with mcp__timeline__tasks at meaningful checkpoints, each with a note that says what changed, and revise the tree as the scope changes. Preserve completed work.
 
@@ -19,11 +21,11 @@ Before a final answer on planned work, save progress and call mcp__timeline__pul
 Subagents cannot use these tools. Record the work you delegate before delegating it, and record what comes back yourself.`
 
 export const reminderText =
-  'Task progress checkpoint: save the changes to the current goal’s tree with mcp__timeline__tasks, or start a tree if this multi-step goal has none. Use mcp__timeline__pull when choosing the next task.'
+  'Task progress checkpoint: the timeline has had no update for a while, so the person watching the panel cannot see what this session is doing now. Before your next other tool call, record the work in progress with mcp__timeline__tasks (add tasks if the current work has none in the tree), or start a tree with mcp__timeline__tree if this work has none. Skip this only when the work ends in this response.'
 
-/** Told beside the state when no tree has an unfinished leaf. */
+/** Told beside the state when the session has a tree and no tree has an unfinished leaf. */
 export const finishedTreesText =
-  'No tree has an unfinished task. If this prompt continues one of these goals, add tasks to that tree with mcp__timeline__tasks. If it starts another multi-step goal, start a new tree with mcp__timeline__tree. For a single-step request, leave the trees as they are.'
+  'Every task in these trees is finished, so the panel the person watches shows nothing in progress. If this prompt asks for work of more than about three tool calls, record it before your first other tool call: add tasks with mcp__timeline__tasks to the tree whose goal it continues, or start a tree with mcp__timeline__tree for another goal. Skip this only for a request that needs no more tool calls than that.'
 
 /** Told beside the prompt, in place of the state, when the session has no tree. */
 export const noTreeText =

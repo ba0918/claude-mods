@@ -58,6 +58,16 @@ describe('standing instructions', () => {
     expect(after).toEqual(before)
   })
 
+  test('the timeline section asks for a request of more than about three tool calls to be recorded before the first other tool call', async ($, on) => {
+    installWorld(on)
+    await start($)
+    const [section] = (await compose($)).sections.filter(section => section.id.startsWith('timeline:'))
+    expect(section?.text).toContain('work that is not recorded in a tree is invisible to them')
+    expect(section?.text).toContain('Whenever a request will take more than about three tool calls, record it before your first other tool call')
+    expect(section?.text).toContain('follow-up requests in the middle of a session')
+    expect(section?.text).not.toContain('substantive multi-step work')
+  })
+
   test('in a child session the composed prompt has no timeline section', async ($, on) => {
     installWorld(on, { env: { CLAUDE_CODE_CHILD_SESSION: '1' } })
     await start($)
@@ -86,6 +96,7 @@ describe('state at the start of a turn', () => {
     const block = ((await submit($)).context ?? []).join('\n')
     expect(block).toContain('Auth overhaul')
     expect(block).toContain(finishedTreesText)
+    expect(block).toContain('If this prompt asks for work of more than about three tool calls, record it before your first other tool call')
   })
 
   test('a prompt in a session whose only tree has no task carries the sentence about finished trees', async ($, on) => {
@@ -181,6 +192,7 @@ describe('reminder', () => {
     expect(session.appended()).toHaveLength(0)
     await step($, 't1', 2)
     expect(session.appended()).toHaveLength(1)
+    expect(JSON.stringify(session.appended()[0])).toContain('Before your next other tool call, record the work in progress with mcp__timeline__tasks')
     await step($, 't1', 3)
     expect(session.appended()).toHaveLength(1)
   })
