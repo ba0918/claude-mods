@@ -204,11 +204,17 @@ Success: `read` with `tree` set to another tree's id leaves the selected tree un
 ### Standing instructions
 
 The mod adds one section to the system prompt of the main conversation. Its text does not
-depend on the session's trees. It tells the model to: start or reuse a tree before substantive
-multi-step work, with the purpose in one or two sentences; group work by deliverable and split
-large steps; update leaves at meaningful checkpoints with a note that says what changed; call
-`pull` before a final answer on planned work and continue eligible work; record delegated work
-and its result itself.
+depend on the session's trees. It tells the model: that the person reads the timeline to see
+what the session is doing, so work that is not in a tree is invisible to them; to record a
+request that will take more than about three tool calls before the first other tool call, by
+adding tasks to the tree whose goal it continues or by starting a tree, with the purpose in one
+or two sentences, for another goal; that this holds for a follow-up request in the middle of a
+session and for investigation and operations work as much as for building, and is skipped only
+for a request that needs no more tool calls than that, such as a question answered without
+research or a change of one or two steps; to group work by deliverable and split large
+steps; to update leaves at meaningful checkpoints with a note that says what changed; to call
+`pull` before a final answer on planned work and continue eligible work; to record delegated
+work and its result itself.
 
 Success: the composed system prompt has exactly one section whose id starts with `timeline:`,
 and its text is the same before and after a tree is created.
@@ -221,23 +227,32 @@ When the person submits a prompt and the session has a tree, the mod attaches th
 as context beside the prompt: the selected tree's id; every tree's id, title, status and number
 of unfinished leaves; and, for the selected tree, its first 12 unfinished leaves (with `id`,
 `parent`, `title`, `status`, `done` when not `[0, 1]`, and the note cut to 160 characters)
-together with the groups above them. With no tree, nothing is attached.
+together with the groups above them.
 
-When no tree has an unfinished leaf, the context also tells the model what to do with the prompt
-it accompanies: add tasks to the tree whose goal the prompt continues, start a new tree when the
-prompt begins another multi-step goal, and leave the trees as they are for a request that takes
-one step. A tree with no task, or whose tasks are all `done` or `retired`, has no unfinished
-leaf. While any tree has an unfinished leaf, the context carries no such sentence.
+When the session has a tree and no tree has an unfinished leaf, the context also tells the model
+what to do with the prompt it accompanies: when the prompt asks for work of more than about
+three tool calls, record it before the first other tool call, by adding tasks to the tree whose
+goal the prompt continues or by starting a tree for another goal; skip this only for a request
+that needs no more tool calls than that. A tree with no task, or whose tasks are all `done` or
+`retired`, has no unfinished leaf. While any tree has an unfinished leaf, the context carries no
+such sentence.
+
+With no tree, there is no state to attach, and the mod attaches one sentence instead: when the
+prompt asks for work of more than about three tool calls, start a tree before the first other
+tool call; skip this only for a request that needs no more tool calls than that.
 
 Success: a prompt submitted in a session with a tree of two unfinished leaves carries a context
 block naming both, without the sentence about finished trees; in a session whose only tree has
 every leaf `done`, the block carries that sentence; in a session with no tree, the prompt
-carries nothing from the mod.
+carries the sentence about starting a tree and no state.
 Counter-example: a turn after compaction in which the model starts a second tree for the same
 goal because it no longer sees the first.
 Counter-example: a session whose trees are all finished, in which the person keeps asking for
 follow-up work and the model records none of it because the state it was given only says that
 everything is done.
+Counter-example: a session with no tree whose earlier turns show work done without the
+timeline, in which the model goes on working that way because nothing beside the prompt tells
+it otherwise.
 
 ### Reminder
 
@@ -323,6 +338,13 @@ computations as pure functions, the tools and hooks through the test kit.
   than the conversation's.
 - Including timed reports in this piece of work, or never building them: the trail with notes is
   tried first.
+- Attaching nothing beside the prompt in a session with no tree, and leaving the start of a
+  tree to the standing instructions: once a session's earlier turns show work done without the
+  timeline, the model keeps working that way. Measured with Claude Opus 5.5 on a follow-up
+  request in such a session: 0 of 3 runs recorded the work with the standing instructions alone,
+  however firmly worded, and 3 of 3 with the sentence beside the prompt.
+- Recording only "substantive multi-step work": the model judged most follow-up requests not to
+  qualify. A count of tool calls is something it can estimate before starting.
 - Starting the reminder's count again at each turn, as the Harness does: in a run of short turns
   the count never reaches the configured number, and follow-up work after the trees are finished
   goes unrecorded.
@@ -336,5 +358,5 @@ because it carries the Harness behaviour over as it is:
 - The reminder being attached to a tool result, and the count restarting after it.
 - A successful `tree` call starting the count again, like a successful `tasks` call.
 - What the state at the start of a turn holds (12 leaves, notes cut to 160 characters), and the
-  wording of its sentence about finished trees.
+  wording of the sentences about finished trees and about a session with no tree.
 - Model-facing text being English only.
