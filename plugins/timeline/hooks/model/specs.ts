@@ -12,7 +12,7 @@ export type ToolSpec = {
 const treeSpec: ToolSpec = {
   name: 'tree',
   description:
-    'Start and select a task tree for a goal, or select an existing tree. Before substantive multi-step work, reuse the tree for the goal or start one. Add and update its tasks with mcp__timeline__tasks.',
+    'Start and select a task tree for a goal, or select an existing tree. Before the first other tool call of a request that will take more than about three tool calls, reuse the tree for its goal or start one. Add and update its tasks with mcp__timeline__tasks.',
   inputSchema: {
     type: 'object',
     additionalProperties: false,

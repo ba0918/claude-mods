@@ -68,6 +68,14 @@ describe('standing instructions', () => {
     expect(section?.text).not.toContain('substantive multi-step work')
   })
 
+  test('the tree tool description names the same threshold as the timeline section', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    const tree = world.registeredTools.find(tool => tool.name === 'tree')
+    expect(tree?.description).toContain('more than about three tool calls')
+    expect(tree?.description).not.toContain('substantive multi-step work')
+  })
+
   test('in a child session the composed prompt has no timeline section', async ($, on) => {
     installWorld(on, { env: { CLAUDE_CODE_CHILD_SESSION: '1' } })
     await start($)
