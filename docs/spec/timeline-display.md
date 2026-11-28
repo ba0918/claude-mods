@@ -58,7 +58,7 @@ Docked beside the transcript, the pane shows, top to bottom:
 │ Stop users being logged out when the access token    │
 │ expires. Add refresh, and migrate existing tokens.   │
 │ ━━━━━━━━━━━━━━━━━━────────────────────────────── 38% │
-│ 2/7 tasks done · 18m · blocked 1                     │
+│ 2/7 tasks done  18m  blocked 1                       │
 ╰──────────────────────────────────────────────────────╯
 ── Tasks ─────────────────────────────────────── 7 ──
 ✓ Survey                                            done
@@ -151,7 +151,7 @@ All operations read; none changes a task.
 
   ✓ Cut long titles in the task details heading      done
   Tidy the display
-  started 22:49 · done 23:22 · 33m · 7 updates
+  started 22:49  done 23:22  33m  7 updates
 
   ── Result ─────────────────────────────────────────────
   Approved in review and merged. 224 tests pass on main.
@@ -159,14 +159,14 @@ All operations read; none changes a task.
 
   ── History ────────────────────────────────────────────
   22:48 · pending
-  22:49 ▶ started · 1m
+  22:49 ▶ started  1m
           Handed to the same implementer, after the split.
-  22:51 ! blocked · 3m
+  22:51 ! blocked  3m
           The implementer stopped when the session restarted
           and could not be resumed. Needs a go-ahead.
-  22:54 ▶ resumed · 3m
+  22:54 ▶ resumed  3m
           A new implementer is started.
-  23:22 ✓ done · 22m
+  23:22 ✓ done     22m
           Approved in review and merged. 224 tests pass on
           main. The worktree and the branch are removed.
   ```
