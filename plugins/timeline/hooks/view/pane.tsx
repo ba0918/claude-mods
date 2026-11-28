@@ -346,14 +346,21 @@ function detailsView(ui: Table, tree: Tree, taskId: string, input: ThisSessionIn
   ]
 }
 
+/** Which view the This session layout draws for a shown tree: the tree list and task details each draw their own back control. */
+export function layoutOf(input: Pick<ThisSessionInput, 'trees' | 'isTreeListOpen' | 'details'>): 'trees' | 'details' | 'tree' {
+  if (input.isTreeListOpen && input.trees.length > 1) return 'trees'
+  return input.details === null ? 'tree' : 'details'
+}
+
 /** The This session layout of one session's record, without the tabs. */
 export function thisSession(ui: Table, input: ThisSessionInput, actions: PaneActions): RenderChildren[] {
   const { Text } = ui
   const tree = input.shown
   if (tree === undefined) return []
-  if (input.isTreeListOpen && input.trees.length > 1)
+  const shown = layoutOf(input)
+  if (shown === 'trees')
     return treeList(ui, { trees: input.trees, lastPromptAt: input.lastPromptAt, now: input.now, columns: input.columns, words: input.words, keyPrefix: input.keyPrefix }, actions)
-  if (input.details !== null) return detailsView(ui, tree, input.details, input, actions)
+  if (shown === 'details' && input.details !== null) return detailsView(ui, tree, input.details, input, actions)
   const view = treeView(tree, input.lastPromptAt)
   const top = [
     ...header(ui, view, input, actions),

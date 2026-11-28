@@ -8,7 +8,7 @@ import { storageLine } from './bar'
 import { hasActiveLeaf, shownTree } from './derive'
 import { sessionListView } from './list'
 import type { Dictionary } from './look'
-import { tabs, thisSession } from './pane'
+import { layoutOf, tabs, thisSession } from './pane'
 import type { PaneActions } from './pane'
 import type { Table } from './pieces'
 import type { TimelineRecord, TimelineView } from '../../types'
@@ -70,8 +70,12 @@ function allSessions(ui: Table, input: PanelInput, actions: PanelActions): Rende
   const blocks = sessionList(input.ownFile, input.others, input.now)
   const viewed = input.view.viewedSession === null ? undefined : blocks.find(block => block.sessionId === input.view.viewedSession)
   if (viewed === undefined) return sessionListView(ui, { blocks, now: input.now, columns: input.columns, isInline: input.isInline, words: input.words }, actions.openSession)
+  // One back control at a time, one step back: the tree list and task details draw their own.
+  const hasOwnBack =
+    shownTree(viewed.file, input.view.viewedTree) !== undefined &&
+    layoutOf({ trees: viewed.file.trees, isTreeListOpen: input.view.isTreeListOpen, details: input.view.details }) !== 'tree'
   return [
-    <Button key="session-back" label={input.words.back} onPress={() => actions.closeSession()} />,
+    hasOwnBack ? null : <Button key="session-back" label={input.words.back} onPress={() => actions.closeSession()} />,
     ...layout(ui, input, actions, viewed.file, 's:'),
   ]
 }

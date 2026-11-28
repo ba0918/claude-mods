@@ -16,15 +16,18 @@ function paneProps(placement: 'dock' | 'inline') {
   return { title: 'Timeline', isFocused: true, bodyColumns: 60, placement, scroll: { offset: 0, bodyRows: 60 }, view: {} }
 }
 
-function seedOther(world: World, sessionId: string, state: StoredFile['state'], title: string, isEnded = false): void {
-  const tree = applyBatch(
-    { id: `tree-${sessionId}`, title, description: `Purpose of ${title}.`, createdAt: 0, tasks: [] },
-    [{ id: 'x', title: `Leaf of ${title}`, status: 'active' }],
-    world.clock.now() - 60_000,
-  ).tree
+/** A stored file for another session, its tree titled `title` selected; each of `earlier` is one more tree, created before it. */
+function seedOther(world: World, sessionId: string, state: StoredFile['state'], title: string, isEnded = false, earlier: readonly string[] = []): void {
+  const treeOf = (id: string, name: string) =>
+    applyBatch(
+      { id, title: name, description: `Purpose of ${name}.`, createdAt: 0, tasks: [] },
+      [{ id: 'x', title: `Leaf of ${name}`, status: 'active' }],
+      world.clock.now() - 60_000,
+    ).tree
+  const trees = [...earlier.map((name, index) => treeOf(`tree-${sessionId}-${index}`, name)), treeOf(`tree-${sessionId}`, title)]
   const file: StoredFile = {
     sessionId,
-    trees: tree === undefined ? [] : [tree],
+    trees: trees.filter(tree => tree !== undefined),
     selected: `tree-${sessionId}`,
     transcriptPath: null,
     transcriptSeen: false,
@@ -87,6 +90,46 @@ describe('all sessions', () => {
     expect(back).toBeDefined()
     await ui.press({ key: back?.key ?? '' })
     expect(textOf(await ui.drawn(), '\n')).not.toContain('Purpose of Review seats.')
+    await ui.unmount()
+  })
+
+  /** The Buttons drawn as the back control. */
+  const backsOf = async (ui: Awaited<ReturnType<typeof mountList>>) => ui.findAll({ type: 'Button', text: dictionary('en').back })
+
+  async function pressText(ui: Awaited<ReturnType<typeof mountList>>, text: RegExp) {
+    const button = (await ui.findAll({ type: 'Button', text }))[0]
+    if (button?.key === undefined) throw new Error(`no button showing ${text}`)
+    await ui.press({ key: button.key })
+  }
+
+  test("another session's task details draw one back control, and it returns to that session's view", async ($, on) => {
+    const world = installWorld(on)
+    seedOther(world, 'kotowari', 'awaiting-permission', 'Review seats')
+    await startWithTree($)
+    const ui = await mountList($, 'terminal')
+    await pressText(ui, /kotowari/)
+    expect(await backsOf(ui)).toHaveLength(1)
+    await pressText(ui, /Leaf of Review seats/)
+    expect(textOf(await ui.drawn(), '\n')).not.toContain('Purpose of Review seats.')
+    expect(await backsOf(ui)).toHaveLength(1)
+    await ui.press({ key: (await backsOf(ui))[0]?.key ?? '' })
+    expect(textOf(await ui.drawn(), '\n')).toContain('Purpose of Review seats.')
+    expect(await backsOf(ui)).toHaveLength(1)
+    await ui.unmount()
+  })
+
+  test("another session's tree list draws one back control, and it returns to that session's view", async ($, on) => {
+    const world = installWorld(on)
+    seedOther(world, 'kotowari', 'awaiting-permission', 'Review seats', false, ['Earlier work'])
+    await startWithTree($)
+    const ui = await mountList($, 'terminal')
+    await pressText(ui, /kotowari/)
+    await pressText(ui, /^2\/2$/)
+    expect(textOf(await ui.drawn(), '\n')).toContain('Earlier work')
+    expect(await backsOf(ui)).toHaveLength(1)
+    await ui.press({ key: (await backsOf(ui))[0]?.key ?? '' })
+    expect(textOf(await ui.drawn(), '\n')).toContain('Purpose of Review seats.')
+    expect(await backsOf(ui)).toHaveLength(1)
     await ui.unmount()
   })
 

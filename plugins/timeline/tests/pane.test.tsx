@@ -314,12 +314,13 @@ describe('this session, trees', () => {
     await ui.unmount()
   })
 
-  test('the back control leaves the list without changing the tree shown', async ($, on) => {
+  test('the back control, the only one drawn, leaves the list without changing the tree shown', async ($, on) => {
     const world = installWorld(on)
     await start($)
     await threeTrees($, world)
     const ui = await mountPane($, 'terminal')
     await pressByText(ui, /^3\/3$/)
+    expect(await ui.findAll({ type: 'Button', text: EN.back })).toHaveLength(1)
     await pressByText(ui, escape(EN.back))
     expect(await keysOf(ui, /^tree:/)).toEqual([])
     expect(textOf(await ui.drawn(), '\n')).toContain('Purpose of Third goal.')
@@ -529,7 +530,7 @@ describe('this session, docked', () => {
     await ui.unmount()
   })
 
-  test('pressing a leaf shows its details with its revisions, and a back control returns', async ($, on) => {
+  test('pressing a leaf shows its details with its revisions, and a back control, the only one drawn, returns', async ($, on) => {
     const world = installWorld(on)
     await start($)
     await sampleTree($, world)
@@ -538,6 +539,7 @@ describe('this session, docked', () => {
     const details = textOf(await ui.drawn(), '\n')
     expect(details).toContain('First retry works')
     expect(details).not.toContain('Trail')
+    expect(await ui.findAll({ type: 'Button', text: EN.back })).toHaveLength(1)
     await pressByText(ui, escape(EN.back))
     expect(textOf(await ui.drawn(), '\n')).toContain('Trail')
     await ui.unmount()
