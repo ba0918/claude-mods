@@ -19,6 +19,8 @@ export type Summary = {
   title: string
   before: number
   after: number
+  /** Whether the tree was done before the batch, for the before figure. */
+  wasDone: boolean
   /** How many tasks the batch changed; `tasks` lists the first of them. */
   total: number
   tasks: readonly SummaryTask[]
@@ -58,6 +60,7 @@ export function summarize(before: Tree, after: Tree, patched: ReadonlySet<string
   return {
     title: after.title,
     before: oldMeasures.get(null)?.progress ?? 0,
+    wasDone: oldMeasures.get(null)?.status === 'done',
     after: measures.get(null)?.progress ?? 0,
     total: changed.length,
     tasks: changed.slice(0, summaryListed).map(task => ({

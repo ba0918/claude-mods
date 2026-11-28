@@ -28,7 +28,7 @@ export function cardBlock(ui: Table, data: NonNullable<ReturnType<typeof summary
   const { summary } = data
   const width = Math.max(20, Math.min(72, columns - 2))
   const rule = <Text color="suggestion">▌ </Text>
-  const before = percent(summary.before, false)
+  const before = percent(summary.before, summary.wasDone)
   const after = percent(summary.after, data.isDone)
   const rest = summary.total - summary.tasks.length
   return (

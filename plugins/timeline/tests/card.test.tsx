@@ -57,6 +57,17 @@ describe('card', () => {
     }
   })
 
+  test('a batch on a tree that was and stays done draws one percentage', async ($, on) => {
+    installWorld(on)
+    await started($)
+    await tasksCall($, [{ id: 'a', title: 'Refresh API', status: 'done' }])
+    const output = await tasksCall($, [{ id: 'a', title: 'Refresh the API' }])
+    const ui = await mountCard($, 'terminal', toolUse(output))
+    const rows = rowsOf(await ui.drawn())
+    expect(rows[0]?.match(/\d+%/g)).toEqual(['100%'])
+    await ui.unmount()
+  })
+
   test('a summary listing six of eight draws a seventh task row saying two more', async ($, on) => {
     installWorld(on)
     await started($)
