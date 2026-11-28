@@ -213,6 +213,20 @@ describe('this session, columns', () => {
     }
   })
 
+  test('a trail entry whose status and done did not change shows nothing at the right', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    await world.clock.advance(60_000)
+    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'retry', note: 'Backoff next' }] })
+    const ui = await mountPane($, 'terminal')
+    const rows = await Promise.all((await keysOf(ui, /^trail:/)).map(key => rowAt(ui, key)))
+    for (const row of rows) expectTableRow(row, ROW)
+    expect(rows[0]?.right).toBe('')
+    expect(new Set(rows.slice(1).map(row => cellWidth(row.right))).size).toBe(1)
+    await ui.unmount()
+  })
+
   test("a trail entry's note starts at the cell its title starts at", async ($, on) => {
     const world = installWorld(on)
     await start($)
