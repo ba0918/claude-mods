@@ -231,11 +231,13 @@ is, and what the person would say to overturn it.
 7. **Awaiting permission ends when the call that asked ends, with no hook on other tools.** The
    state becomes awaiting permission at `classic.PermissionRequest` (main conversation or
    subagent: either dialog stops the session). The mod remembers each open request by tool name
-   and input, since the request event has no `tool_use_id`. A request closes at the
-   `classic.PostToolUse`, `classic.PostToolUseFailure` or `classic.PermissionDenied` whose tool
-   name and input match it; a call that does not match leaves the state as it is. The next
-   main-conversation `turn.step` and `turn.complete` close every open request, in case an input
-   was rewritten after it was asked for. Why: a `tool.run` hook that could match any tool would
+   and input, since the request event has no `tool_use_id`, and by the loop that asked (the
+   classic hook input's `agent_id`; absent for the main conversation). A request closes at the
+   `classic.PostToolUse`, `classic.PostToolUseFailure` or `classic.PermissionDenied` of the same
+   loop whose tool name and input match it; a call that does not match leaves the state as it
+   is. A loop's own next `turn.step` and its `turn.complete` (their `agentId`; absent for the
+   main conversation) close that loop's open requests, in case an input was rewritten after it
+   was asked for; another loop's events leave them open. Why: a `tool.run` hook that could match any tool would
    turn off, for every tool, moving it to the background, its live output and Code Mode's wait
    (the platform facts above), and the sessions specification's counter-example rules out
    showing a session at a dialog as running because another call ended. Consequence: the success
