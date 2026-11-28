@@ -151,6 +151,32 @@ describe('storage', () => {
     expect(world.read(path)).toBe('{"trees": [oops')
   })
 
+  test('with a stored file whose existence check fails, a tree call is refused, the bytes are unchanged and the next prompt carries the notice', async ($, on) => {
+    const world = installWorld(on, { sessionId: 'unchecked' })
+    const path = sessionFile(CONFIG_DIR, 'unchecked')
+    const stored: StoredFile = {
+      sessionId: 'unchecked',
+      trees: [{ id: 'tree-9', title: 'Stored goal', description: 'From before.', createdAt: 1, tasks: [] }],
+      selected: 'tree-9',
+      transcriptPath: null,
+      transcriptSeen: false,
+      cwd: PROJECT_DIR,
+      lastPromptAt: null,
+      state: 'awaiting-input',
+      lastWriteAt: world.clock.now(),
+      isEnded: true,
+    }
+    const bytes = serialize(stored).text ?? ''
+    world.seed(path, bytes)
+    world.refuseExists(path)
+    await start($)
+    const tree = await call($, 'mcp__timeline__tree', { action: 'start', title: 'T', description: 'D' })
+    expect(tree.deny).toBeDefined()
+    expect(world.read(path)).toBe(bytes)
+    const submitted = await $.prompt.submit({ text: 'next please', wait: false, origin: { kind: 'composer' } } as never)
+    expect(submitted.context ?? []).toHaveLength(1)
+  })
+
   test('every path written is under the configuration directory, none under the working directory', async ($, on) => {
     const world = installWorld(on)
     await start($)

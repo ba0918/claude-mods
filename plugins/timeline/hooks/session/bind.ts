@@ -95,10 +95,11 @@ async function loadSession($: EngineInterface, sessionId: string, settings: Sett
   }
   const dir = await sessionsDir($)
   const path = dir === undefined ? undefined : `${dir}/${fileName(sessionId)}`
-  const exists = path === undefined ? false : await $.fs.exists(path).catch(() => false)
-  const text = path !== undefined && exists ? await $.fs.read(path).catch(() => undefined) : undefined
+  // A check that failed is not an answer: the file may be there, so it is not replaced.
+  const exists = path === undefined ? undefined : await $.fs.exists(path).catch(() => undefined)
+  const text = path !== undefined && exists === true ? await $.fs.read(path).catch(() => undefined) : undefined
   const stored = text === undefined ? undefined : parse(text)
-  const isUnavailable = dir === undefined || (exists && stored === undefined)
+  const isUnavailable = exists === undefined || (exists && stored === undefined)
   const binding: TimelineBinding = { sessionId, isWorking: true, storage: isUnavailable ? 'unavailable' : 'ok', hasFile: stored !== undefined }
   const record = stored === undefined ? fresh : restored(stored, cwd)
   await setRecord($, record)

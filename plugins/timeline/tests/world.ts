@@ -16,6 +16,8 @@ export type World = {
   seed: (path: string, text: string, mtimeMs?: number) => void
   read: (path: string) => string | undefined
   remove: (path: string) => void
+  /** Makes the existence check of `path` fail, as a refused directory makes it. */
+  refuseExists: (path: string) => void
   /** Paths in the order they were written. */
   writes: string[]
   /**
@@ -55,6 +57,7 @@ export function installWorld(on: On, options: WorldOptions = {}): World {
   const files = new Map<string, string>()
   const mtimes = new Map<string, number>()
   const writes: string[] = []
+  const unchecked = new Set<string>()
   let sessionId = options.sessionId ?? 'session-a'
   let sysname = 'Linux'
   let toolUses: readonly ToolUseReply[] = []
@@ -70,6 +73,9 @@ export function installWorld(on: On, options: WorldOptions = {}): World {
     remove: path => {
       files.delete(path)
       mtimes.delete(path)
+    },
+    refuseExists: path => {
+      unchecked.add(path)
     },
     writes,
     holdNextWrite: suffix => {
@@ -113,9 +119,11 @@ export function installWorld(on: On, options: WorldOptions = {}): World {
     writes.push(e.path)
     return { value: undefined }
   })
-  on('fs.exists', (_, e) => ({
-    value: files.has(e.path) || [...files.keys()].some(path => path.startsWith(`${e.path}/`)),
-  }))
+  on('fs.exists', (_, e) =>
+    unchecked.has(e.path)
+      ? { deny: `${e.path} failed: EACCES` }
+      : { value: files.has(e.path) || [...files.keys()].some(path => path.startsWith(`${e.path}/`)) },
+  )
   on('fs.list', (_, e) => {
     const dir = (e.path ?? PROJECT_DIR).replace(/\/$/, '')
     const isDir = [...files.keys()].some(path => path.startsWith(`${dir}/`))
