@@ -165,6 +165,22 @@ describe('this session, narrow', () => {
       await ui.unmount()
     }
   })
+
+  test('inline, pressing an active block shows its details, and the back control returns', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    for (const surface of SURFACES) {
+      const ui = await mountPane($, surface, 'inline')
+      await pressByText(ui, /Retry on expiry/)
+      expect(textOf(await ui.drawn(), '\n')).toContain('First retry works')
+      await pressByText(ui, escape(EN.back))
+      const text = textOf(await ui.drawn(), '\n')
+      expect(text).not.toContain('First retry works')
+      expect(text).toContain('Retry on expiry')
+      await ui.unmount()
+    }
+  })
 })
 
 describe('opening', () => {

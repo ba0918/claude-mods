@@ -55,17 +55,19 @@ function heading(ui: Table, text: string, width: number, right?: string) {
   )
 }
 
-function focusBlock(ui: Table, task: Task, parent: Task | undefined, tone: 'suggestion' | 'warning', width: number) {
-  const { Box, Text } = ui
+type FocusBlock = { tone: 'suggestion' | 'warning'; width: number; keyPrefix: string; actions: PaneActions }
+
+function focusBlock(ui: Table, task: Task, parent: Task | undefined, { tone, width, keyPrefix, actions }: FocusBlock) {
+  const { Box, Button, Text } = ui
   const rule = <Text color={tone}>▌ </Text>
   const done = doneText(task)
   return (
     <Box flexDirection="column" width={width}>
       <Box width={width} justifyContent="space-between">
-        <Text wrap="truncate-end">
+        <Button key={`${keyPrefix}block:${task.id}`} plain onPress={() => actions.openDetails(task.id)}>
           {rule}
           <Text bold>{task.title}</Text>
-        </Text>
+        </Button>
         {done !== undefined && (
           <Text color={tone} bold>
             {done}
@@ -88,13 +90,13 @@ function focusBlock(ui: Table, task: Task, parent: Task | undefined, tone: 'sugg
   )
 }
 
-function focusSection(ui: Table, title: string, tasks: readonly Task[], tree: Tree, tone: 'suggestion' | 'warning', width: number, words: Dictionary) {
+function focusSection(ui: Table, title: string, tasks: readonly Task[], tree: Tree, block: FocusBlock, words: Dictionary) {
   const { Text } = ui
   if (tasks.length === 0) return null
   const byId = new Map(tree.tasks.map(task => [task.id, task]))
   return [
-    heading(ui, title, width),
-    ...tasks.slice(0, BLOCKS_SHOWN).map(task => focusBlock(ui, task, task.parent === null ? undefined : byId.get(task.parent), tone, width)),
+    heading(ui, title, block.width),
+    ...tasks.slice(0, BLOCKS_SHOWN).map(task => focusBlock(ui, task, task.parent === null ? undefined : byId.get(task.parent), block)),
     tasks.length > BLOCKS_SHOWN ? <Text dimColor>{words.more(tasks.length - BLOCKS_SHOWN)}</Text> : null,
   ]
 }
@@ -290,6 +292,7 @@ export function thisSession(ui: Table, input: ThisSessionInput, actions: PaneAct
   if (tree === undefined) return []
   if (input.details !== null) return detailsView(ui, tree, input.details, input, actions)
   const view = treeView(tree, input.lastPromptAt)
+  const block = { width: input.columns, keyPrefix: input.keyPrefix, actions }
   const top = [
     ...header(ui, view, input, actions),
     ...(input.isInline || tree.description === ''
@@ -301,8 +304,8 @@ export function thisSession(ui: Table, input: ThisSessionInput, actions: PaneAct
         ]),
     progressBar(ui, view.parts, input.columns),
     countsRow(ui, view, input.words),
-    focusSection(ui, input.words.status.active, view.active, tree, 'suggestion', input.columns, input.words),
-    focusSection(ui, input.words.status.blocked, view.blocked, tree, 'warning', input.columns, input.words),
+    focusSection(ui, input.words.status.active, view.active, tree, { tone: 'suggestion', ...block }, input.words),
+    focusSection(ui, input.words.status.blocked, view.blocked, tree, { tone: 'warning', ...block }, input.words),
   ]
   if (input.isInline) return top
   return [...top, trailSection(ui, input, tree, actions), planSection(ui, view, input, actions)]
