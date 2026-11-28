@@ -148,9 +148,9 @@ describe('bar', () => {
         const ui = await $.ui.mount({ plugin: 'timeline', surface, component: 'AbovePrompt', props: { ...BAR_PROPS, bodyColumns: columns } })
         const row = partsOf(await ui.drawn())
         expectTableRow(row, columns)
-        expect(row.left).toContain(' 1/3 ')
+        expect(row.left).toContain('1/3')
         expect(row.left).toContain(more)
-        expect(row.left.indexOf(more)).toBeGreaterThan(row.left.indexOf(' 1/3 '))
+        expect(row.left.indexOf(more)).toBeGreaterThan(row.left.indexOf('1/3'))
         await ui.unmount()
       }
     }

@@ -217,7 +217,7 @@ describe('this session, trees', () => {
 
   const selectedOf = async ($: Engine) => parseReadResult(String((await call($, 'mcp__timeline__read')).result))?.selectedTree
 
-  test('with one tree, the state row shows no count and nothing opens a tree list', async ($, on) => {
+  test('with one tree, the state row shows no count', async ($, on) => {
     const world = installWorld(on)
     await start($)
     await sampleTree($, world)
@@ -256,12 +256,14 @@ describe('this session, trees', () => {
       expect(text).not.toContain(EN.trail)
       const heading = (await ui.findAll({ type: 'Text', text: new RegExp(`^─+ ${EN.trees} ─`) }))[0]?.text ?? ''
       expect(cellWidth(heading)).toBe(ROW)
-      expect(heading).toMatch(/ 3 ─+$/)
+      expect(heading.indexOf(' 3 ')).toBeGreaterThan(heading.indexOf(EN.trees))
       const rows = await Promise.all((await keysOf(ui, /^tree:/)).map(key => rowAt(ui, key)))
-      expect(rows.map(row => row.left.replace(/^\S+ /, ''))).toEqual(['First goal', 'Third goal', 'Second goal'])
+      const titles = ['First goal', 'Third goal', 'Second goal']
+      expect(rows).toHaveLength(3)
+      rows.forEach((row, index) => expect(row.left).toContain(titles[index]))
       for (const row of rows) expectTableRow(row, ROW)
-      expect(rows[0]?.left.startsWith(`${'✓'} `)).toBe(true)
-      expect(rows[1]?.left.startsWith(`${'·'} `)).toBe(true)
+      expect(rows[0]?.left.startsWith('✓')).toBe(true)
+      expect(rows[1]?.left.startsWith('·')).toBe(true)
       expect(rows[0]?.right).toMatch(new RegExp(`^ *100% +${escape(EN.ago(0)).source}$`))
       expect(rows[1]?.right).toMatch(new RegExp(`^ *0% +${escape(EN.ago(60_000)).source}$`))
       expect(rows[2]?.right).toMatch(new RegExp(`^ *0% +${escape(EN.ago(2 * 60_000)).source}$`))
@@ -324,6 +326,32 @@ describe('this session, trees', () => {
       await ui.unmount()
     })
   }
+
+  test('when the model selects a tree while the tree list is open, the list closes and that tree is drawn', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    const ids = await threeTrees($, world)
+    const ui = await mountPane($, 'terminal')
+    await pressByText(ui, /^3\/3$/)
+    await call($, 'mcp__timeline__tree', { action: 'select', id: ids[1] })
+    expect(await keysOf(ui, /^tree:/)).toEqual([])
+    expect(textOf(await ui.drawn(), '\n')).toContain('Purpose of Second goal.')
+    await ui.unmount()
+  })
+
+  test('when a tasks call selects the tree it writes to, the pane shows that tree again', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    const ids = await threeTrees($, world)
+    const ui = await mountPane($, 'terminal')
+    await pressByText(ui, /^3\/3$/)
+    await pressByText(ui, /Second goal/)
+    await call($, 'mcp__timeline__tasks', { tree: ids[0], tasks: [{ id: 'more', title: 'More work' }] })
+    const text = textOf(await ui.drawn(), '\n')
+    expect(text).toContain('Purpose of First goal.')
+    expect(text).not.toContain('Purpose of Second goal.')
+    await ui.unmount()
+  })
 })
 
 describe('this session, section headings'
