@@ -125,8 +125,8 @@ Facts established by reading the types and by throwaway probes:
   `{ value: filtered }`.
 - A hook on `tool.call` or `tool.run` that may match a tool (a hook with no tool matcher matches
   every tool) turns off, for that tool, moving it to the background, its live output and Code
-  Mode's wait. The mod hooks `tool.call` only with its own tools' names; the one `tool.run`
-  hook that matches every tool is the one provisional answer 7 accepts, with that cost.
+  Mode's wait. So the mod hooks `tool.call` and `tool.run` only with its own four tools' names,
+  and never with a hook that could match another tool.
 - `tool.run` input carries `tool_use_id` and `agentId`; in a test, `$.tool.call(...)` drops a
   given `tool_use_id` and mints its own, while `$.tool.run({ tool, tool_use_id, ... })` keeps it.
 - `$.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })` adds a
@@ -141,9 +141,10 @@ Facts established by reading the types and by throwaway probes:
   must be an async generator (`async function* ($, e, next) { return yield* next(e) }`).
 - Permission dialog: `tool.check` answering `ask` and then `classic.PermissionRequest` mark a
   dialog opening. `classic.PermissionRequest` carries `tool_name` and `tool_input` but no
-  `tool_use_id`. No event marks the dialog closing except `tool.run` of the allowed call (with
-  the cost above); `classic.PermissionDenied` and `classic.PostToolUseFailure` fire when a call
-  is refused or fails.
+  `tool_use_id`. No event marks the dialog closing except `tool.run` of the allowed call, which
+  the mod does not hook (the cost above); `classic.PostToolUse`, `classic.PostToolUseFailure`
+  and `classic.PermissionDenied` fire when a call ends, fails or is refused, each with
+  `tool_name` and `tool_input`.
 - Drawing: `on('ui.render', { component }, ...)` with `const { Box, Text, Button } =
   $.ui.resolve(e)`; JSX with `h` as factory. `AbovePrompt` props carry `bodyColumns`,
   `hasSurvey` (yield with `next(e)` while true). `Pane` props carry `placement`
@@ -225,30 +226,33 @@ is, and what the person would say to overturn it.
    `/clear` and `/resume`. Evidence: [Deleting old files](../spec/timeline-storage.md#deleting-old-files)
    says "at session start", and each of these starts a session in the glossary's sense.
    Overturn: "only at process start".
-7. **Awaiting permission ends at the allowed call's run, through a `tool.run` hook on every
-   tool.** The state becomes awaiting permission at `classic.PermissionRequest` (main
-   conversation or subagent: either dialog stops the session) and becomes running again at the
-   first of: a `tool.run` of any tool (the hook only observes and returns `next(e)`),
-   `classic.PermissionDenied`, `classic.PostToolUseFailure`, the next main-conversation
-   `turn.step`, or `turn.complete`. Calls are not matched by id, since the request event has
-   none; with parallel calls the state returns to running at the first of them to run. Why: the
-   success line of [Session state](../spec/timeline-sessions.md#session-state) says "after the
-   person answers, it is running", and only `tool.run` marks that moment. Cost: while the mod is
-   loaded, no tool can be moved to the background, show live output or use Code Mode's wait.
-   Evidence: the `tool.run` remarks in the types ("a hook that may match a tool, even one that
-   only passes `next(e)` on, turns off for that tool … the move to the background, a served
-   call's live output"); `PermissionRequestHookInput` has no `tool_use_id`. Overturn: "keep
-   backgrounding; let the state return to running when the call ends", which needs the
-   specification's success line changed.
+7. **Awaiting permission ends when the call that asked ends, with no hook on other tools.** The
+   state becomes awaiting permission at `classic.PermissionRequest` (main conversation or
+   subagent: either dialog stops the session). The mod remembers each open request by tool name
+   and input, since the request event has no `tool_use_id`. A request closes at the
+   `classic.PostToolUse`, `classic.PostToolUseFailure` or `classic.PermissionDenied` whose tool
+   name and input match it; a call that does not match leaves the state as it is. The next
+   main-conversation `turn.step` and `turn.complete` close every open request, in case an input
+   was rewritten after it was asked for. Why: a `tool.run` hook that could match any tool would
+   turn off, for every tool, moving it to the background, its live output and Code Mode's wait
+   (the platform facts above), and the sessions specification's counter-example rules out
+   showing a session at a dialog as running because another call ended. Consequence: the success
+   line of [Session state](../spec/timeline-sessions.md#session-state) ("after the person
+   answers, it is running") holds once the allowed call ends, not when the person answers; a
+   long call the person allowed shows as awaiting permission until it ends. Evidence: the
+   `tool.run` remarks in the types ("a hook that may match a tool, even one that only passes
+   `next(e)` on, turns off for that tool … the move to the background, a served call's live
+   output"); `PermissionRequestHookInput` has no `tool_use_id`. Overturn: "hook `tool.run` for
+   all tools so the state is running as soon as the person allows", accepting that cost.
 8. **The reminder is an appended row, not a tool-result context.** When the count reaches the
    setting at a main-conversation request whose response contains a tool use (seen in the
    `turn.step` chunks passing through), the mod calls `$.session.append` with a `user` row,
    which the engine sends right behind that tool's result. A request that is the turn's final
    answer appends nothing; the next turn restarts the count anyway. Why: attaching `context` at
-   `tool.call` needs a `tool.call` hook matching every tool, which adds the same cost to calls
-   provisional answer 7 does not already cover. Evidence: the `session.append` section of
-   `reference.md` ("sent right behind tool results, as a `tool.call` context is"). Overturn:
-   "attach it to the tool result itself".
+   `tool.call` needs a `tool.call` hook matching every tool, which turns off backgrounding, live
+   output and Code Mode's wait for every tool (the platform facts above). Evidence: the
+   `session.append` section of `reference.md` ("sent right behind tool results, as a
+   `tool.call` context is"). Overturn: "attach it to the tool result itself".
 9. **Which prompt counts as the person's.** A `prompt.submit` with no `command`, not `isMeta`,
    and `origin.kind` of `composer`, `bridge` or `sdk` is the person's prompt. It sets the time of
    the last prompt (which ends "new") and is the prompt the turn-start state context is attached
@@ -676,18 +680,19 @@ Specification: [Session state](../spec/timeline-sessions.md#session-state),
 Prerequisites: Step 7.
 May change: `plugins/timeline/hooks/`, `plugins/timeline/tests/`.
 Done when: `turn.start` and `turn.complete` of the main conversation, `classic.PermissionRequest`
-and the events of provisional answer 7 (including the `tool.run` hook on every tool, which only
-observes and returns `next(e)`) drive Step 5's state function, and the state is written to the
+and the events of provisional answer 7 (no `tool.run` or `tool.call` hook on any tool but the
+mod's four) drive Step 5's state function, and the state is written to the
 file when it changes (only when a file exists). At a bind the state is awaiting input, or every
 task done, whatever the file held (provisional answer 5).
 Shown by: test — through the kit: with a tree, after a main `turn.start`, a
-`classic.PermissionRequest` makes the stored state awaiting permission; a `tool.run` of the
-called tool makes it running; `turn.complete` makes it awaiting input, or every task done when
+`classic.PermissionRequest` makes the stored state awaiting permission; a `classic.PostToolUse`
+of another tool leaves it so, and one of the asked call (same tool name and input) makes it
+running; `turn.complete` makes it awaiting input, or every task done when
 the tree is done. A `turn.start` with an `agentId` does not make it running. A seeded file whose
 state is running is awaiting input after a bind.
 Left to the implementer: none.
-Stop and hand back if: `classic.PermissionRequest` cannot be raised in the kit, or a `tool.run`
-hook without a tool matcher does not hear every tool's run.
+Stop and hand back if: `classic.PermissionRequest` cannot be raised in the kit, or its
+`tool_name` and `tool_input` cannot be matched against those of `classic.PostToolUse`.
 
 ### Step 9 — Labels, icons, percentages and bars
 
@@ -877,8 +882,8 @@ the Step 2 spike showed the file system could not be stood in for, they also che
 `--resume` show the same tree; a session file whose transcript was deleted is removed at the next
 session start; a stored file that is not JSON stays byte-identical, `read` errors and the model
 is told storage is unavailable. Always (provisional answer 2): an old file is actually removed;
-and (provisional answer 7) a long-running allowed tool shows the session as running in another
-session's list. The implementer
+and (provisional answer 7) a long-running allowed tool shows the session as awaiting
+permission in another session's list until the call ends, then as running. The implementer
 prepares the list of what to look at and does not judge it.
 Left to the implementer: none.
 Stop and hand back if: none.
