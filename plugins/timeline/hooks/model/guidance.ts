@@ -21,6 +21,10 @@ Subagents cannot use these tools. Record the work you delegate before delegating
 export const reminderText =
   'Task progress checkpoint: save the changes to the current goal’s tree with mcp__timeline__tasks, or start a tree if this multi-step goal has none. Use mcp__timeline__pull when choosing the next task.'
 
+/** Told beside the state when no tree has an unfinished leaf. */
+export const finishedTreesText =
+  'No tree has an unfinished task. If this prompt continues one of these goals, add tasks to that tree with mcp__timeline__tasks. If it starts another multi-step goal, start a new tree with mcp__timeline__tree. For a single-step request, leave the trees as they are.'
+
 export const storageUnavailableText =
   'Timeline storage is unavailable for this session. Continue the ordinary work and do not create a replacement tree; the timeline tools will return an error.'
 
@@ -73,7 +77,8 @@ export function turnContext(model: SessionModel): string | undefined {
       })),
     }
   })
-  return `Current timeline plan (state at the start of this turn, not a new request): ${JSON.stringify({ selectedTree: model.selected, trees })}`
+  const state = `Current timeline plan (state at the start of this turn, not a new request): ${JSON.stringify({ selectedTree: model.selected, trees })}`
+  return trees.every(tree => tree.unfinished === 0) ? `${state}\n${finishedTreesText}` : state
 }
 
 /** The built-in task tools the mod takes out of the session's tool list. */

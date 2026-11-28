@@ -3,6 +3,7 @@ import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 import { CONFIG_DIR, PROJECT_DIR, installWorld } from './world'
 import { sessionFile } from '../hooks/model/places'
+import { finishedTreesText } from '../hooks/model/guidance'
 
 async function start($: Engine): Promise<void> {
   await $.session.start({ cwd: PROJECT_DIR, surface: 'terminal', isInteractive: true })
@@ -74,6 +75,36 @@ describe('state at the start of a turn', () => {
     const block = (submitted.context ?? []).join('\n')
     expect(block).toContain('refresh-api')
     expect(block).toContain('retry')
+    expect(block).not.toContain(finishedTreesText)
+  })
+
+  test('a prompt in a session whose only tree has every leaf done carries the sentence about finished trees', async ($, on) => {
+    installWorld(on)
+    await start($)
+    await call($, 'mcp__timeline__tree', { action: 'start', title: 'Auth overhaul', description: 'Stop logouts.' })
+    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'refresh-api', title: 'Refresh API', status: 'done' }, { id: 'retry', title: 'Retry on expiry', status: 'done' }] })
+    const block = ((await submit($)).context ?? []).join('\n')
+    expect(block).toContain('Auth overhaul')
+    expect(block).toContain(finishedTreesText)
+  })
+
+  test('a prompt in a session whose only tree has no task carries the sentence about finished trees', async ($, on) => {
+    installWorld(on)
+    await start($)
+    await call($, 'mcp__timeline__tree', { action: 'start', title: 'Auth overhaul', description: 'Stop logouts.' })
+    const block = ((await submit($)).context ?? []).join('\n')
+    expect(block).toContain(finishedTreesText)
+  })
+
+  test('an unfinished leaf in a tree that is not selected keeps the sentence about finished trees out', async ($, on) => {
+    installWorld(on)
+    await start($)
+    await withTwoLeaves($)
+    await call($, 'mcp__timeline__tree', { action: 'start', title: 'Docs', description: 'Write the docs.' })
+    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'readme', title: 'README', status: 'done' }] })
+    const block = ((await submit($)).context ?? []).join('\n')
+    expect(block).toContain('Docs')
+    expect(block).not.toContain(finishedTreesText)
   })
 
   test('with no tree the prompt carries no context from the mod', async ($, on) => {
