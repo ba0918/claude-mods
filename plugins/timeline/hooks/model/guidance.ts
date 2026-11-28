@@ -25,6 +25,10 @@ export const reminderText =
 export const finishedTreesText =
   'No tree has an unfinished task. If this prompt continues one of these goals, add tasks to that tree with mcp__timeline__tasks. If it starts another multi-step goal, start a new tree with mcp__timeline__tree. For a single-step request, leave the trees as they are.'
 
+/** Told beside the prompt, in place of the state, when the session has no tree. */
+export const noTreeText =
+  'Timeline: this session has no tree, so the panel the person watches is empty. If this prompt asks for work of more than about three tool calls, start a tree with mcp__timeline__tree before your first other tool call. Skip this only for a request that needs no more tool calls than that.'
+
 export const storageUnavailableText =
   'Timeline storage is unavailable for this session. Continue the ordinary work and do not create a replacement tree; the timeline tools will return an error.'
 
@@ -37,12 +41,12 @@ function unfinishedLeaves(tree: Tree) {
 }
 
 /**
- * The state attached beside the person's prompt, or undefined with no tree:
- * every tree in short, and the selected tree's first unfinished leaves with
- * the groups above them.
+ * The block attached beside the person's prompt: with no tree, the sentence
+ * about starting one; else every tree in short, and the selected tree's first
+ * unfinished leaves with the groups above them.
  */
-export function turnContext(model: SessionModel): string | undefined {
-  if (model.trees.length === 0) return undefined
+export function turnContext(model: SessionModel): string {
+  if (model.trees.length === 0) return noTreeText
   const trees = model.trees.map(tree => {
     const leaves = unfinishedLeaves(tree)
     const summary = {

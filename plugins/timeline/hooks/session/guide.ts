@@ -10,7 +10,8 @@ import type { TimelineBinding } from '../../types'
 
 /**
  * What to attach beside the person's prompt: the storage notice once after a
- * failed load, else the state of the trees. Also records the prompt's time,
+ * failed load, else the state of the trees, or the sentence about starting a
+ * tree when there is none. Also records the prompt's time,
  * which ends what counts as new.
  */
 export async function promptContext($: EngineInterface, binding: TimelineBinding): Promise<string | undefined> {

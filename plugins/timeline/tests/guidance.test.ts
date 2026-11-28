@@ -3,7 +3,7 @@ import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 import { CONFIG_DIR, PROJECT_DIR, installWorld } from './world'
 import { sessionFile } from '../hooks/model/places'
-import { finishedTreesText } from '../hooks/model/guidance'
+import { finishedTreesText, noTreeText } from '../hooks/model/guidance'
 
 async function start($: Engine): Promise<void> {
   await $.session.start({ cwd: PROJECT_DIR, surface: 'terminal', isInteractive: true })
@@ -107,11 +107,56 @@ describe('state at the start of a turn', () => {
     expect(block).not.toContain(finishedTreesText)
   })
 
-  test('with no tree the prompt carries no context from the mod', async ($, on) => {
+  test('with no tree the prompt carries the sentence about starting a tree and no state', async ($, on) => {
     installWorld(on)
     await start($)
     const submitted = await submit($)
+    expect(submitted.context ?? []).toEqual([noTreeText])
+  })
+
+  test('a prompt in a session whose only tree has every leaf done does not carry the sentence about starting a tree', async ($, on) => {
+    installWorld(on)
+    await start($)
+    await call($, 'mcp__timeline__tree', { action: 'start', title: 'Auth overhaul', description: 'Stop logouts.' })
+    await call($, 'mcp__timeline__tasks', { tasks: [{ id: 'refresh-api', title: 'Refresh API', status: 'done' }] })
+    const block = ((await submit($)).context ?? []).join('\n')
+    expect(block).toContain('Current timeline plan')
+    expect(block).toContain(finishedTreesText)
+    expect(block).not.toContain(noTreeText)
+  })
+
+  test('a prompt in a session with an unfinished leaf carries the state and neither sentence', async ($, on) => {
+    installWorld(on)
+    await start($)
+    await withTwoLeaves($)
+    const context = (await submit($)).context ?? []
+    expect(context).toHaveLength(1)
+    expect(context[0]).toContain('Current timeline plan')
+    expect(context[0]).not.toContain(finishedTreesText)
+    expect(context[0]).not.toContain(noTreeText)
+  })
+
+  test('in a child session a prompt carries nothing from the mod', async ($, on) => {
+    installWorld(on, { env: { CLAUDE_CODE_CHILD_SESSION: '1' } })
+    await start($)
+    const submitted = await submit($)
     expect(submitted.context ?? []).toHaveLength(0)
+  })
+
+  test('a prompt that is not the person\'s own carries nothing from the mod', async ($, on) => {
+    installWorld(on)
+    await start($)
+    const submitted = await $.prompt.submit({ text: 'scheduled', wait: false, isMeta: true, origin: { kind: 'composer' } } as never)
+    expect(submitted.context ?? []).toHaveLength(0)
+  })
+
+  test('with storage unavailable, the prompt after the notice carries nothing from the mod', async ($, on) => {
+    const world = installWorld(on, { sessionId: 'broken' })
+    world.seed(sessionFile(CONFIG_DIR, 'broken'), 'not json')
+    await start($)
+    await submit($)
+    const second = await submit($)
+    expect(second.context ?? []).toHaveLength(0)
   })
 
   test('with an unreadable own file, the next prompt carries the storage notice', async ($, on) => {
