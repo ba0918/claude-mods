@@ -601,6 +601,21 @@ describe('child session', () => {
 })
 
 describe('tabs', () => {
+  test('the tab shown is drawn in inverse colours, the other is not', async ($, on) => {
+    const world = installWorld(on)
+    await start($)
+    await sampleTree($, world)
+    const ui = await mountPane($, 'terminal')
+    const inverse = async (text: RegExp) => {
+      const tab = (await ui.findAll({ type: 'Button', text }))[0]
+      return runsOf(parentOf(await ui.drawn(), tab?.key ?? '')).some(run => run.props.inverse === true && text.test(run.text))
+    }
+    expect([await inverse(/This session/), await inverse(/All sessions/)]).toEqual([true, false])
+    await pressByText(ui, /All sessions/)
+    expect([await inverse(/This session/), await inverse(/All sessions/)]).toEqual([false, true])
+    await ui.unmount()
+  })
+
   test('a tab switches by press and by its digit', async ($, on) => {
     const world = installWorld(on)
     await start($)

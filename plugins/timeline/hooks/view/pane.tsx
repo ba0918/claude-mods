@@ -389,11 +389,24 @@ export function thisSession(ui: Table, input: ThisSessionInput, actions: PaneAct
 }
 
 export function tabs(ui: Table, tab: 'this' | 'all', words: Dictionary, columns: number, actions: PaneActions) {
-  const { Box, Button } = ui
+  const { Box, Button, Text } = ui
+  // The tab shown in inverse colours, the other dimmed; the label stays each Button's name.
+  const face = (label: string, isShown: boolean) =>
+    isShown ? (
+      <Text inverse bold color="suggestion">
+        {label}
+      </Text>
+    ) : (
+      <Text dimColor>{label}</Text>
+    )
   return (
     <Box width={columns} marginTop={1} gap={2}>
-      <Button key="tab-this" plain hotkey="1" label={words.thisSession} dimColor={tab !== 'this'} onPress={() => actions.showTab('this')} />
-      <Button key="tab-all" plain hotkey="2" label={words.allSessions} dimColor={tab !== 'all'} onPress={() => actions.showTab('all')} />
+      <Button key="tab-this" plain hotkey="1" label={words.thisSession} onPress={() => actions.showTab('this')}>
+        {face(words.thisSession, tab === 'this')}
+      </Button>
+      <Button key="tab-all" plain hotkey="2" label={words.allSessions} onPress={() => actions.showTab('all')}>
+        {face(words.allSessions, tab === 'all')}
+      </Button>
     </Box>
   )
 }
