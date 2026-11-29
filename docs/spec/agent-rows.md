@@ -53,7 +53,8 @@ general-purpose  Run the full test suite          Sonnet 5.5 · medium stopped �
      word `stopped`, which is what Claude Code's own row calls it.
 3. **Context gauge.** A bar of 6 cells, the percentage right-aligned in 4 cells, the token
    count dimmed.
-   - The percentage is `tokenCount / contextWindowSize`, between 0 and 100, without decimals.
+   - The percentage is `tokenCount / contextWindowSize`, between 0 and 100, rounded to a whole
+     number. The colour follows the number shown.
    - The bar fills in eighths of a cell over a darker track.
    - The bar and the percentage are green below 50, yellow from 50, and bold red from 80.
    - The token count is `39.5K` from 1,000 and `1.2M` from 1,000,000; nothing while it is 0.
@@ -70,8 +71,14 @@ are separated by at least two spaces.
 Claude Code asks for a row again about every five seconds and when the agent's state changes, so
 the gauge and the elapsed time move in steps of about five seconds.
 
-The body uses only SGR colour and intensity codes, and ends each with the code that undoes just
-that one, so that the emphasis Claude Code puts on a selected row is not cancelled.
+The body uses only SGR colour and intensity codes and never the code that resets everything. A
+colour ends with the code that restores the default colour. Dim and bold have one ending code
+between them, so where the mod ends a dimmed part it also ends a bold that Claude Code put on the
+row; a selected row was still seen brighter than the others.
+
+Control characters are removed from the type and the task: the task is a model's text, and the
+body passes escape sequences through. A group that is empty in every row is left out together
+with its separator.
 
 Success: a row of a running `claude-sonnet-5-5` agent with 44,756 of 1,000,000 tokens, no
 `effort` of its own and a last request at `medium` shows `Sonnet 5.5 · medium`, a bar with one
@@ -142,7 +149,10 @@ rows with aligned columns, one of them with a Japanese task; `$.agent.list()` ca
 hook (1 to 4 ms); a `label` that differs from the description; a `killed` row, which stays in the
 list for about 30 seconds and which Claude Code's own row shows as `stopped` with a time that no
 longer grows; a finished agent that stays in `rowIds`; a nested agent, which is asked for and not
-drawn.
+drawn. With the mod itself: when the elapsed time of two rows grew from two cells to three, all
+three rows had the new widths in the same screen capture; a stopped row showed `stopped` and a
+time that stayed the same; in a terminal 100 columns wide the task was cut with `…` and the
+columns stayed aligned; a selected row was brighter than the others.
 
 Written from the type definitions or from the removed status line, not observed:
 
@@ -151,6 +161,4 @@ Written from the type definitions or from the removed status line, not observed:
 - A `label` of several lines.
 - A model id with a date or with `[1m]`.
 - A surface that gives no `columns`.
-- Whether asking for a redraw brings the other rows into line within a second.
-- Whether the emphasis of a selected row survives the mod's colour codes. In the one selected
-  row that was looked at, the task was brighter than in an unselected row.
+- A terminal so narrow that a group is dropped.
