@@ -5,6 +5,8 @@ tag `agent-rows-v<version>`.
 
 ## Unreleased
 
+## [0.1.0] - 2026-11-29
+
 The first release.
 
 ### Added
@@ -16,3 +18,5 @@ The first release.
   elapsed time of an agent that has stopped no longer grows.
 - The columns line up across all rows, full-width text included. When the terminal is narrow,
   the elapsed time, then the gauge, then the model and effort are dropped from every row at once.
+
+[0.1.0]: https://github.com/ba0918/claude-mods/releases/tag/agent-rows-v0.1.0
