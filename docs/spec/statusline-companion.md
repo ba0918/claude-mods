@@ -26,6 +26,12 @@ session of Claude Code 2.1.332 and what was not is told apart in [Not observed](
 - The mod sends no request before it has seen a slot marker in the session.
 - When the text holds no SGR sequence, the command ran with colour off; everything the mod
   inserts is then written without colour and without a meter, as the command writes it.
+- Width is counted as the command counts it (Display width in the rendering specification): a
+  character whose East Asian Width is W, F or A is 2 cells, and SGR sequences and markers are
+  none. A terminal that draws the ambiguous characters (`│`, `▀`, `★`, `·`) in one cell shows
+  a line narrower than the count, so the mod leaves a detail out a little before the row is
+  full, as the command does: the budget line `★  Opus 5 1M · high │ 5h … │ 7d …` counts 74
+  cells and fills 58 there, and the Fable allowance with its time counts 32 and fills 25.
 
 Success: in a session whose `statusLine` command is not `claude-statusline`, the status line is
 byte for byte what it is without the mod, and no request to the usage endpoint is sent.
@@ -66,7 +72,7 @@ now to the marker's epoch second, and keeps the colour codes around it.
   still too wide is cut by Claude Code at the row's edge.
 - The mod asks Claude Code to draw the status line again whenever the text it would write
   differs from the text it last wrote: once a second below 300 seconds, once a minute above.
-  It asks for nothing while no cache marker is on screen.
+  The countdown asks for nothing while no cache marker is on screen.
 
 Success: with a marker 400 seconds ahead the line shows `6m`; 101 seconds later it shows
 `4m59s`, and one second after that `4m58s`, without the command having run again. After the
@@ -92,8 +98,9 @@ mod reads it from the usage endpoint and inserts it at the accepted slot marker.
 - A session sends a request when the kept result is 5 minutes old or older, or when there is
   none. It checks once after the first slot marker and then every minute. Two sessions that
   check at the same moment may both send one.
-- A drawing never waits for a request. It draws what is kept; a new result shows from the next
-  drawing.
+- A drawing never waits for a request. It draws what is kept; when a request of this session
+  brings a result that changes the status line, the mod asks for a drawing, so the result shows
+  without waiting for the command to run again.
 - A request fails when `$.session.authorize()` gives no handle, when the request is refused or
   does not answer with status 200, or when the body is not JSON with a `limits` array. A failed
   request leaves the kept result as it is.
@@ -183,10 +190,19 @@ the command's author with another prototype: markers are not drawn without a mod
 between a pair of markers can be replaced, a fourth line can be added in fullscreen, and the
 usage request answers with a Fable element.
 
+Observed with the mod itself and the built command, in terminals 160, 84 and 60 columns wide:
+the countdown reading `5m`, then `4m50s` and counting every second, `58s` below a minute and
+`now` at the epoch second, after which it stayed; the Fable allowance of the real usage response
+after the `7d` segment, left out at 84 columns, where the line would not fit; the command's own
+warning row drawn unchanged; a budget line the command had cut drawn without the allowance.
+
 Not observed:
 
-- The mod itself: everything above is specified from the prototypes.
+- The warning, the stale allowance, and a drawing asked for when a request brings a new result:
+  these are covered by tests only.
 - A response without a Fable element, a refused request, and a session without a first-party
   credential.
+- With colour off, a branch name that ends in the bytes of a slot marker makes the place line
+  the first line ending in one, and the allowance would be inserted there.
 - `maxRows` below the number of lines the command printed.
 - A status line drawn with colour off.
