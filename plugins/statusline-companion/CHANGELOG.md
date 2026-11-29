@@ -5,6 +5,8 @@ is the tag `statusline-companion-v<version>`.
 
 ## Unreleased
 
+## [0.1.0] - 2026-11-30
+
 The first release.
 
 ### Added
@@ -19,3 +21,5 @@ The first release.
 - When the usage response holds no Fable allowance, `usage.limits.Fable` appears in the command's
   warning row, or on a line added under the status line.
 - A status line from any other command is left exactly as printed, and no request is sent for it.
+
+[0.1.0]: https://github.com/ba0918/claude-mods/releases/tag/statusline-companion-v0.1.0
