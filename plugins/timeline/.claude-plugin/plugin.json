@@ -1,6 +1,6 @@
 {
   "name": "timeline",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Gives each session a task tree the model maintains, shown in a bar above the prompt, a pane, a card for each update and a list of every live session.",
   "author": { "name": "ba0918" },
   "license": "MIT",
