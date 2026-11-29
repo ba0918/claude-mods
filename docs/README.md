@@ -20,5 +20,7 @@ What the repository and each mod must do. These state present requirements.
   list.
 - [timeline: reports](spec/timeline-reports.md): timed summaries of a session: when they are
   made, how, what they cost, the Reports tab.
+- [agent-rows](spec/agent-rows.md): the model, effort, context gauge and elapsed time in the
+  rows of the agent list under the prompt.
 
 The glossary is [CONTEXT.md](../CONTEXT.md) at the repository root.
