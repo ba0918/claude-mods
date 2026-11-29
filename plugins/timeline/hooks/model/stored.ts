@@ -96,6 +96,7 @@ function isReport(value: unknown): value is TimelineReport {
     isObject(value) &&
     hasPeriod(value) &&
     isObject(value.summary) &&
+    (value.summary.headline === undefined || isString(value.summary.headline)) &&
     isStrings(value.summary.progress) &&
     isStrings(value.summary.uncertainties) &&
     isStrings(value.summary.userActions) &&

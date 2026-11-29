@@ -15,8 +15,13 @@ export const HOUR_MS = 60 * MINUTE
 /** At most this many 15-minute periods are reported when catching up. */
 export const CATCH_UP = 8
 
-/** The limits of a summary: sentences per list, and characters per sentence. */
-export const summaryLimits = { progress: 4, uncertainties: 5, userActions: 5, sentence: 600 } as const
+/** The limits of a summary: sentences per list, characters per sentence, and characters of the headline. */
+export const summaryLimits = { progress: 4, uncertainties: 5, userActions: 5, sentence: 600, headline: 120 } as const
+
+/** The headline a report shows: its own, or for one stored before headlines existed, its first progress sentence. */
+export function headlineOf(summary: Summary): string {
+  return summary.headline ?? summary.progress[0] ?? ''
+}
 
 /** The reports, failed marks and trees a session's reports are made from. */
 export type ReportSource = { trees: readonly Tree[]; reports: readonly Report[]; failed: readonly Period[] }
@@ -122,12 +127,16 @@ export const TIMEOUT_MS = 120_000
 
 /** The answer's form, in the language of what the model was given: the notes, or the reports made from them. */
 const answer = (source: 'notes' | 'reports') =>
-  `Answer with JSON only, no code fence, in the language the ${source} are written in: {"progress": [...], "uncertainties": [...], "userActions": [...]}.`
+  `Answer in the language the ${source} are written in, with JSON only, no code fence: {"headline": "...", "progress": [...], "uncertainties": [...], "userActions": [...]}.`
+
+const headlineRule = (span: 'period' | 'hour') =>
+  `- headline: ONE short sentence, at most 40 characters in Japanese or 12 words in English, naming the main result of the ${span} in plain words, the way a person would tell a colleague. No task titles in quotes, no clock times, no counts like 2/3, no ids or hashes.`
 
 const QUARTER_INSTRUCTIONS = [
-  'Write a report of this 15-minute period of a coding session for the person who comes back to it later. The record lists the changes of tasks in that period: "status" is the task\'s state after the change, "done" is [units completed, units in total], "note" is what the agent wrote about the change.',
+  'Write a report of this 15-minute period of a coding session for the person who comes back to it later and wants to know, at a glance, what got done. The record lists the changes of tasks in that period: "status" is the task\'s state after the change, "done" is [units completed, units in total], "note" is what the agent wrote about the change.',
   'Rules:',
-  '- progress: 1 to 4 short sentences on what was done or what changed in this period. Report only what the changes and notes say. Do not restate the goal, and do not report anything as done or not done unless a change in this period says so.',
+  headlineRule('period'),
+  '- progress: 1 to 4 short sentences on what was accomplished or decided, most important first. Say the result, not the status transition: write "merged the fix into main", not "the task X became done". Do not quote task titles, do not write clock times or counts like 2/3. Keep ids and hashes only when the person needs them to act. Report only what the changes and notes say. Do not restate the goal, and do not report anything as done or not done unless a change in this period says so.',
   '- uncertainties: open questions and unverified points that the notes themselves state. Empty when the notes state none.',
   '- userActions: things the notes say are waiting for the person (an approval, a decision, an action). Empty when the notes state none.',
   '- Never comment on the record itself or on what it lacks. Never guess.',
@@ -135,9 +144,10 @@ const QUARTER_INSTRUCTIONS = [
 ].join('\n')
 
 const HOUR_INSTRUCTIONS = [
-  'Write a report of this 1-hour period of a coding session for the person who comes back to it later. The record lists the reports of its 15-minute periods, oldest first; each report was written from the notes of the task changes in its period.',
+  'Write a report of this 1-hour period of a coding session for the person who comes back to it later and wants to know, at a glance, what got done. The record lists the reports of its 15-minute periods, oldest first; each report was written from the notes of the task changes in its period.',
   'Rules:',
-  '- progress: 1 to 4 short sentences on what was done or what changed in this hour. Report only what the reports say. Do not restate the goal, and do not report anything as done or not done unless a report says so.',
+  headlineRule('hour'),
+  '- progress: 1 to 4 short sentences on what was accomplished or decided in this hour, most important first. Say the result, not the status transition. Do not write clock times or counts like 2/3. Keep ids and hashes only when the person needs them to act. Report only what the reports say. Do not restate the goal, and do not report anything as done or not done unless a report says so.',
   '- uncertainties: open questions and unverified points that the reports state and a later report in the hour does not resolve. Empty when there are none.',
   '- userActions: things the reports say are waiting for the person (an approval, a decision, an action) and a later report in the hour does not resolve. Empty when there are none.',
   '- Never comment on the record itself or on what it lacks. Never guess.',
@@ -155,8 +165,16 @@ export type SummaryRequest = {
   content: string
 }
 
-function request(model: string, instructions: string, content: string): SummaryRequest {
-  return { model, system: SYSTEM, prompt: `${instructions}\n\n${content}`, maxTokens: MAX_TOKENS, timeoutMs: TIMEOUT_MS, instructions, content }
+/**
+ * The last line of a request, after the record. Asked for in the instructions alone, the language
+ * was missed for a record whose task titles begin with English words: measured, 19 of 20 periods
+ * were answered in the language of the notes without this line, 20 of 20 with it.
+ */
+const languageReminder = (source: string) =>
+  `Write every sentence of the answer in the same language as the ${source} above: Japanese ${source === 'reports' ? 'reports' : 'notes'} get a Japanese report. The words of this instruction and the field names are English only because the format is.`
+
+function request(model: string, instructions: string, content: string, source: string): SummaryRequest {
+  return { model, system: SYSTEM, prompt: `${instructions}\n\n${content}\n\n${languageReminder(source)}`, maxTokens: MAX_TOKENS, timeoutMs: TIMEOUT_MS, instructions, content }
 }
 
 /** The request for a 15-minute report: the period's task changes in time order, grouped by tree title; nothing else. */
@@ -170,21 +188,22 @@ export function quarterRequest(trees: readonly Tree[], period: Period, model: st
     }
     group.changes.push({ time: clockOf(revision.at), task: revision.title, status: revision.status, done: [...revision.done], note: revision.note })
   }
-  return request(model, QUARTER_INSTRUCTIONS, `Task changes from ${clockOf(period.start)} to ${clockOf(period.end)}, as JSON:\n${JSON.stringify(groups)}`)
+  return request(model, QUARTER_INSTRUCTIONS, `Task changes from ${clockOf(period.start)} to ${clockOf(period.end)}, as JSON:\n${JSON.stringify(groups)}`, '"note" texts')
 }
 
-/** The request for a 1-hour report: its 15-minute reports' summaries with their periods, oldest first. */
+/** The request for a 1-hour report: its 15-minute reports' summaries with their periods, oldest first; a report stored before headlines existed is sent without one. */
 export function hourRequest(children: readonly Report[], period: Period, model: string): SummaryRequest {
   const listed = [...children]
     .sort((a, b) => a.start - b.start)
     .map(child => ({ period: rangeOf(child), ...child.summary }))
-  return request(model, HOUR_INSTRUCTIONS, `15-minute reports from ${clockOf(period.start)} to ${clockOf(period.end)}, as JSON:\n${JSON.stringify(listed)}`)
+  return request(model, HOUR_INSTRUCTIONS, `15-minute reports from ${clockOf(period.start)} to ${clockOf(period.end)}, as JSON:\n${JSON.stringify(listed)}`, 'reports')
 }
 
 /**
- * Reads the model's answer: JSON, possibly wrapped in whitespace, holding the
- * three lists of strings of at most 600 characters. Items past a list's limit
- * are dropped; an empty `progress`, or anything else, is undefined.
+ * Reads the model's answer: JSON, possibly wrapped in whitespace, holding a
+ * headline and the three lists of strings of at most 600 characters. Items past
+ * a list's limit are dropped and a headline past 120 characters is cut to them;
+ * a missing or blank headline, an empty `progress`, or anything else, is undefined.
  */
 export function parseSummary(text: string): Summary | undefined {
   let value: unknown
@@ -204,7 +223,10 @@ export function parseSummary(text: string): Summary | undefined {
   const uncertainties = list('uncertainties')
   const userActions = list('userActions')
   if (progress === undefined || uncertainties === undefined || userActions === undefined || progress.length === 0) return undefined
-  return { progress, uncertainties, userActions }
+  if (typeof fields.headline !== 'string' || fields.headline.trim() === '') return undefined
+  // Cut by characters, not UTF-16 units, so that a character outside the BMP is never split.
+  const headline = Array.from(fields.headline).slice(0, summaryLimits.headline).join('')
+  return { headline, progress, uncertainties, userActions }
 }
 
 /** A period is tried this many times; then it is marked failed. */

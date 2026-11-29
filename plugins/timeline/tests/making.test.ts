@@ -112,6 +112,7 @@ describe('when reports are made', () => {
     await goTo(world, at(11, 1))
     expect(world.modelCalls).toHaveLength(3)
     expect(world.modelCalls[2]?.prompt).toContain('15-minute reports from 10:00 to 11:00')
+    expect(world.modelCalls[2]?.prompt).toContain('"headline":"Worked on the tasks"')
     expect(storedOf(world)?.reports.find(report => report.level === 'hour')?.parts).toEqual([at(10, 0), at(10, 15)])
   })
 
@@ -141,6 +142,17 @@ describe('failures', () => {
     await goTo(world, at(11, 5))
     expect(world.modelCalls).toHaveLength(2)
     expect(storedOf(world)?.reports).toEqual([])
+  })
+
+  test('an answer without a headline is not a summary: tried twice, then the period is marked failed', async ($, on) => {
+    const world = installWorld(on, { now: at(10, 0) })
+    world.answerModel(() => answered(JSON.stringify({ progress: ['Worked on the tasks.'], uncertainties: [], userActions: [] })))
+    await start($)
+    await threeChanges($, world)
+    await goTo(world, at(10, 20))
+    expect(world.modelCalls).toHaveLength(2)
+    expect(storedOf(world)?.reports).toEqual([])
+    expect(storedOf(world)?.failed).toHaveLength(1)
   })
 
   test('a call the engine rejects, as for a model name it refuses, counts as a failure', async ($, on) => {

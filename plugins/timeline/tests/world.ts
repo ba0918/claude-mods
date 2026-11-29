@@ -19,7 +19,7 @@ export const NO_USAGE = { input_tokens: 0, output_tokens: 0, cache_read_input_to
 export const answered = (text: string): ModelCompleteResult => ({ isAnswered: true, text, usage: NO_USAGE })
 
 /** A summary the model could answer with: one progress sentence naming what it was asked about. */
-export const SUMMARY_TEXT = JSON.stringify({ progress: ['Worked on the tasks.'], uncertainties: [], userActions: [] })
+export const SUMMARY_TEXT = JSON.stringify({ headline: 'Worked on the tasks', progress: ['Worked on the tasks.'], uncertainties: [], userActions: [] })
 
 export type World = {
   clock: MockClock

@@ -1,7 +1,7 @@
 // The Reports tab: the session's reports by hour, newest first, and report details.
 import type { RenderChildren } from 'claude-code'
 
-import { clockOf, quartersIn, rangeOf, reportRows, tasksOfReport } from '../model/reports'
+import { clockOf, headlineOf, quartersIn, rangeOf, reportRows, tasksOfReport } from '../model/reports'
 import type { Period, Report } from '../model/reports'
 import { measureAll } from '../model/tasks'
 import { isNewRevision } from './derive'
@@ -41,51 +41,37 @@ export function reportKey(period: Pick<Period, 'level' | 'start'>): string {
 
 /** How many 15-minute reports the narrow placement shows. */
 const NARROW_SHOWN = 3
-/** Rows a 15-minute report's first sentence takes at most in the tab. */
-const SENTENCE_ROWS = 2
-/** In front of a 15-minute report's rows: a blank cell, then the new-change rule's cell. */
+/** In front of a 15-minute report's time: a blank cell, then the rule's cell. */
 const QUARTER_LEAD = 2
 const GAP_LEAD = '   '
 const SEPARATOR = '  '
 
-/** The text in at most `rows` lines of `width` cells, the last cut with `…` when more is left. */
-function firstLines(text: string, width: number, rows: number): string[] {
-  const lines = wrapToCells(text, width)
-  if (lines.length <= rows) return lines
-  return [...lines.slice(0, rows - 1), cutToCells(lines.slice(rows - 1).join(' '), width)]
-}
-
+/** The rule in front of every 15-minute report: in the new-change colour when the report is new, dimmed otherwise. */
 function rule(ui: Table, isNew: boolean) {
   const { Text } = ui
-  return isNew ? <Text color={newIcon.color}>▌</Text> : <Text> </Text>
+  return isNew ? <Text color={newIcon.color}>▌</Text> : <Text dimColor>▌</Text>
 }
 
-const firstSentence = (report: Report) => report.summary.progress[0] ?? ''
+const headline = (report: Report) => headlineOf(report.summary)
 
-/** A 15-minute report in the tab: its end time, dimmed, then its first sentence on at most two rows; every row presses into it. */
-function quarterRows(ui: Table, report: Report, input: ReportsInput, actions: ReportActions): RenderChildren[] {
+/** A 15-minute report as one row: the rule, its end time dimmed, and its headline cut to the row; pressed, that report. */
+function quarterRow(ui: Table, report: Report, input: ReportsInput, actions: ReportActions) {
   const { Button, Text } = ui
   const isNew = isNewRevision({ at: report.madeAt }, input.record.lastPromptAt)
   const key = reportKey(report)
-  const open = () => actions.openReport(key)
-  const lines = firstLines(firstSentence(report), input.columns - QUARTER_LEAD, SENTENCE_ROWS)
-  return [
-    <Button key={`report:${key}`} plain onPress={open}>
+  const time = clockOf(report.end)
+  const lead = QUARTER_LEAD + cellWidth(time + SEPARATOR)
+  return (
+    <Button key={`report:${key}`} plain onPress={() => actions.openReport(key)}>
       <Text> </Text>
       {rule(ui, isNew)}
-      <Text dimColor>{clockOf(report.end)}</Text>
-    </Button>,
-    ...lines.map((line, index) => (
-      <Button key={`report-line:${key}:${index}`} plain onPress={open}>
-        <Text> </Text>
-        {rule(ui, isNew)}
-        <Text>{line}</Text>
-      </Button>
-    )),
-  ]
+      <Text dimColor>{time}</Text>
+      <Text>{`${SEPARATOR}${cutToCells(headline(report), input.columns - lead)}`}</Text>
+    </Button>
+  )
 }
 
-/** An hour row: the range in bold and, when its 1-hour report exists, its first sentence cut to the row; pressed, that report. */
+/** An hour row: the range in bold and, when its 1-hour report exists, its headline dimmed and cut to the row; pressed, that report. */
 function hourRow(ui: Table, row: { start: number; end: number; report: Report | undefined; isFailed: boolean }, input: ReportsInput, actions: ReportActions) {
   const { Button, Text } = ui
   const range = rangeOf(row)
@@ -98,25 +84,37 @@ function hourRow(ui: Table, row: { start: number; end: number; report: Report | 
       </Text>
     )
   }
-  const isNew = isNewRevision({ at: report.madeAt }, input.record.lastPromptAt)
-  const lead = (isNew ? 1 : 0) + cellWidth(range + SEPARATOR)
+  const lead = cellWidth(range + SEPARATOR)
   return (
     <Button key={`report:${reportKey(report)}`} plain onPress={() => actions.openReport(reportKey(report))}>
-      {isNew && <Text color={newIcon.color}>▌</Text>}
       <Text bold>{range}</Text>
-      <Text>{`${SEPARATOR}${cutToCells(firstSentence(report), input.columns - lead)}`}</Text>
+      <Text dimColor>{`${SEPARATOR}${cutToCells(headline(report), input.columns - lead)}`}</Text>
     </Button>
   )
 }
 
-/** The docked list: the current time, then hours, reports, failed periods and gaps, newest first. */
+/** A row of the docked list, or a blank row between its parts. */
+type ListRow = RenderChildren | 'blank'
+
+/**
+ * The rows with each blank row drawn once: two blank rows side by side are
+ * one, and none is left at the end, where the tabs keep their own margin.
+ */
+function withBlanks(ui: Table, rows: readonly ListRow[]): RenderChildren[] {
+  const { Text } = ui
+  const isKept = (row: ListRow, index: number) =>
+    row !== 'blank' || (index > 0 && rows[index - 1] !== 'blank' && rows.slice(index + 1).some(later => later !== 'blank'))
+  return rows.filter(isKept).map(row => (row === 'blank' ? <Text> </Text> : row))
+}
+
+/** The docked list: the current time, then hours, reports, failed periods and gaps, newest first, a blank row above each hour and around each gap. */
 function reportList(ui: Table, input: ReportsInput, actions: ReportActions): RenderChildren[] {
   const { Text } = ui
   const { words } = input
-  const rows: RenderChildren[] = [<Text>{words.nowAt(clockOf(input.now))}</Text>]
+  const rows: ListRow[] = [<Text dimColor>{words.nowAt(clockOf(input.now))}</Text>]
   for (const row of reportRows(input.record.reports, input.record.failed, input.now)) {
-    if (row.kind === 'hour') rows.push(hourRow(ui, row, input, actions))
-    else if (row.kind === 'quarter') rows.push(...quarterRows(ui, row.report, input, actions))
+    if (row.kind === 'hour') rows.push('blank', hourRow(ui, row, input, actions))
+    else if (row.kind === 'quarter') rows.push(quarterRow(ui, row.report, input, actions))
     else if (row.kind === 'failed')
       rows.push(
         <Text dimColor wrap="truncate-end">
@@ -125,40 +123,26 @@ function reportList(ui: Table, input: ReportsInput, actions: ReportActions): Ren
       )
     else
       rows.push(
+        'blank',
         <Text dimColor wrap="truncate-end">
           {`${GAP_LEAD}${words.noActivity} ${words.span(row.to - row.from)} (${clockOf(row.from)}–${clockOf(row.to)})`}
         </Text>,
+        'blank',
       )
   }
-  return rows
+  return withBlanks(ui, rows)
 }
 
-/** A report as one row: its end time and first sentence, cut to the row. */
-function oneRow(ui: Table, report: Report, keyPrefix: string, columns: number, onPress: () => void, withRule: boolean, isNew: boolean) {
-  const { Button, Text } = ui
-  const time = clockOf(report.end)
-  const lead = (withRule ? 1 : 0) + cellWidth(time + SEPARATOR)
-  return (
-    <Button key={`${keyPrefix}${report.start}`} plain onPress={onPress}>
-      {withRule && rule(ui, isNew)}
-      <Text dimColor>{time}</Text>
-      <Text>{`${SEPARATOR}${cutToCells(firstSentence(report), columns - lead)}`}</Text>
-    </Button>
-  )
-}
-
-/** Narrow: the newest three 15-minute reports, one row each; the rule's cell only when one of them is new. */
+/** Narrow: the newest three 15-minute reports, each drawn as in the docked list. */
 function narrowList(ui: Table, input: ReportsInput, actions: ReportActions): RenderChildren[] {
-  const shown = input.record.reports
+  return input.record.reports
     .filter(report => report.level === 'quarter')
     .sort((a, b) => b.start - a.start)
     .slice(0, NARROW_SHOWN)
-  const isNew = (report: Report) => isNewRevision({ at: report.madeAt }, input.record.lastPromptAt)
-  const withRule = shown.some(isNew)
-  return shown.map(report => oneRow(ui, report, 'report:quarter:', input.columns, () => actions.openReport(reportKey(report)), withRule, isNew(report)))
+    .map(report => quarterRow(ui, report, input, actions))
 }
 
-/** Report details: the level and period, the number of changes, the three lists whole, then its tasks or its 15-minute reports. */
+/** Report details: the level and period, the headline whole, the number of changes, the three lists whole, then its tasks or its 15-minute reports. */
 function reportDetails(ui: Table, report: Report, input: ReportsInput, actions: ReportActions): RenderChildren[] {
   const { Box, Button, Text } = ui
   const { columns, words } = input
@@ -174,6 +158,7 @@ function reportDetails(ui: Table, report: Report, input: ReportsInput, actions: 
     <Box flexDirection="column" width={columns} marginTop={1}>
       {tableRow(ui, columns, <Text bold>{report.level === 'hour' ? words.hourReport : words.quarterReport}</Text>, <Text>{rangeOf(report)}</Text>)}
     </Box>,
+    ...wrapToCells(headline(report), columns).map(line => <Text bold>{line}</Text>),
     <Text dimColor>{words.changeCount(report.changes)}</Text>,
     ...items(words.progress, report.summary.progress),
     ...items(words.openQuestions, report.summary.uncertainties),
@@ -211,12 +196,17 @@ function reportDetails(ui: Table, report: Report, input: ReportsInput, actions: 
   return parts
 }
 
-/**
- * An included report: its end time and first sentence on one row, cut to it,
- * as the spec's Included reports item states; pressed, that report.
- */
+/** An included report: its end time and headline on one row, cut to it; pressed, that report. */
 function includedRow(ui: Table, child: Report, parent: Report, input: ReportsInput, actions: ReportActions) {
-  return oneRow(ui, child, 'report-part:', input.columns, () => actions.openReport(reportKey(child), reportKey(parent)), false, false)
+  const { Button, Text } = ui
+  const time = clockOf(child.end)
+  const lead = cellWidth(time + SEPARATOR)
+  return (
+    <Button key={`report-part:${child.start}`} plain onPress={() => actions.openReport(reportKey(child), reportKey(parent))}>
+      <Text dimColor>{time}</Text>
+      <Text>{`${SEPARATOR}${cutToCells(headline(child), input.columns - lead)}`}</Text>
+    </Button>
+  )
 }
 
 /** The Reports tab's content, without the tabs. */

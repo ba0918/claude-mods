@@ -50,8 +50,8 @@ with a stored tree, on a terminal at least 144 columns wide. Below that width, o
 A report is a short summary of what the session did in one period, so that you can read what
 happened in order without reading every task update. After each 15-minute period (starting at
 :00, :15, :30 or :45) in which a task changed, the mod asks a model, within about a minute, to
-summarise the changes of that period: what was done, the open questions the notes state, and
-what the notes say is waiting for you. After each hour it combines that hour's reports into one.
+summarise the changes of that period: a one-sentence headline of the main result, what was
+done, the open questions the notes state, and what the notes say is waiting for you. After each hour it combines that hour's reports into one.
 A period without a task change gets no report. When a session starts or is resumed, periods
 that ended while it was not running are reported then, the newest eight at most.
 
@@ -61,15 +61,18 @@ only as good as the notes the model writes on its task updates.
 
 **Reports cost money.** Each report is one `$.model.complete` call with the model the
 `Model for reports` setting names (`haiku` by default), and the calls count toward the session's
-cost. Measured on this mod's own development session with `haiku`, a call cost about $0.0005.
+cost. Measured on this mod's own development session with `haiku`, a 15-minute report cost about
+$0.0004 and an hourly one about $0.0006.
 At most four 15-minute reports and one hourly report are made per hour, and none while nothing
 changes. A summary that cannot be made is tried once more; after a second failure the period
 shows `report failed` and is not tried again. Turn the `Make reports` setting off to make no
 call; reports already made stay readable.
 
-In the Reports tab, each hour that has reports is a row with its hourly summary, and the
-15-minute reports are listed under it. A stretch of 15 minutes or more without a report is one
-row, `no activity`, however long it was. Reports made after your last prompt carry a `▌` mark.
+In the Reports tab, each hour that has reports is a row with the headline of its hourly report,
+and the 15-minute reports are listed under it, one row each: a `▌` mark, the end time and the
+headline. A stretch of 15 minutes or more without a report is one row, `no activity`, however
+long it was. The mark is in colour on reports made after your last prompt and dimmed on the
+others.
 Press a report to read it whole, with the tasks that changed in it (press a task to read its
 details) or, for an hourly report, the 15-minute reports it was made from.
 

@@ -6,6 +6,7 @@ import {
   dueHours,
   dueQuarters,
   hourFromOne,
+  headlineOf,
   hourRequest,
   isGivenUp,
   parseSummary,
@@ -144,7 +145,7 @@ describe('the model input', () => {
     const request = quarterRequest([auth, docs], { level: 'quarter', start: at(10, 0), end: at(10, 15) }, 'haiku')
     expect(request.model).toBe('haiku')
     expect(request.system).toBe('You summarise the task record of a coding session.')
-    expect(request.prompt).toBe(`${request.instructions}\n\n${request.content}`)
+    expect(request.prompt.startsWith(`${request.instructions}\n\n${request.content}\n\n`)).toBe(true)
     const [head, json] = [request.content.slice(0, request.content.indexOf('\n')), request.content.slice(request.content.indexOf('\n') + 1)]
     expect(head).toBe('Task changes from 10:00 to 10:15, as JSON:')
     expect(JSON.parse(json)).toEqual([
@@ -160,30 +161,55 @@ describe('the model input', () => {
     expect(request.prompt).not.toContain('never sent')
   })
 
-  test('the instructions ask for the three lists in JSON, in the language of the notes, and the cap fits the measured answers', () => {
+  test('the instructions ask for the headline and the three lists in JSON, in the language of the notes, and the cap fits the measured answers', () => {
     const request = quarterRequest([], { level: 'quarter', start: at(10, 0), end: at(10, 15) }, 'haiku')
-    for (const key of ['progress', 'uncertainties', 'userActions']) expect(request.instructions).toContain(key)
+    for (const key of ['headline', 'progress', 'uncertainties', 'userActions']) expect(request.instructions).toContain(key)
+    expect(request.instructions).toContain('{"headline": "...", "progress": [...], "uncertainties": [...], "userActions": [...]}')
     expect(request.instructions).toContain('in the language the notes are written in')
     expect(request.maxTokens).toBeGreaterThanOrEqual(2048)
     expect(request.timeoutMs).toBeGreaterThan(0)
   })
 
-  test('a 1-hour request lists its 15-minute reports with their periods, oldest first', () => {
-    const children = [quarter(10, 15, 'Second'), quarter(10, 0, 'First')]
+  test('each request ends, after the record, with a reminder of the language to answer in', () => {
+    const quarterly = quarterRequest([], { level: 'quarter', start: at(10, 0), end: at(10, 15) }, 'haiku')
+    const hourly = hourRequest([], { level: 'hour', start: at(10, 0), end: at(11, 0) }, 'haiku')
+    expect(quarterly.prompt.endsWith('Write every sentence of the answer in the same language as the "note" texts above: Japanese notes get a Japanese report. The words of this instruction and the field names are English only because the format is.')).toBe(true)
+    expect(hourly.prompt.endsWith('Write every sentence of the answer in the same language as the reports above: Japanese reports get a Japanese report. The words of this instruction and the field names are English only because the format is.')).toBe(true)
+    expect(quarterly.prompt.indexOf(quarterly.content)).toBeGreaterThan(quarterly.prompt.indexOf(quarterly.instructions))
+  })
+
+  test('both instructions ask for the result rather than the status transition, and keep to what the record says', () => {
+    const quarterly = quarterRequest([], { level: 'quarter', start: at(10, 0), end: at(10, 15) }, 'haiku').instructions
+    const hourly = hourRequest([], { level: 'hour', start: at(10, 0), end: at(11, 0) }, 'haiku').instructions
+    for (const instructions of [quarterly, hourly]) {
+      expect(instructions).toContain('ONE short sentence, at most 40 characters in Japanese or 12 words in English')
+      expect(instructions).toContain('Say the result, not the status transition')
+      expect(instructions).toContain('Do not restate the goal')
+      expect(instructions).toContain('Never comment on the record itself or on what it lacks. Never guess.')
+    }
+    expect(quarterly).toContain('write "merged the fix into main", not "the task X became done"')
+    expect(hourly).toContain('in the language the reports are written in')
+  })
+
+  test('a 1-hour request lists its 15-minute reports with their periods, oldest first, with a headline where the report has one', () => {
+    const children = [{ ...quarter(10, 15, 'Second'), summary: { headline: 'Shipped the docs', ...summary('Second') } }, quarter(10, 0, 'First')]
     const request = hourRequest(children, { level: 'hour', start: at(10, 0), end: at(11, 0) }, 'haiku')
     const json = request.content.slice(request.content.indexOf('\n') + 1)
     expect(request.content.startsWith('15-minute reports from 10:00 to 11:00, as JSON:\n')).toBe(true)
     expect(request.instructions).toContain('in the language the reports are written in')
     expect(JSON.parse(json)).toEqual([
       { period: '10:00–10:15', progress: ['First'], uncertainties: [], userActions: [] },
-      { period: '10:15–10:30', progress: ['Second'], uncertainties: [], userActions: [] },
+      { period: '10:15–10:30', headline: 'Shipped the docs', progress: ['Second'], uncertainties: [], userActions: [] },
     ])
   })
 })
 
 describe('reading the answer', () => {
-  test('JSON with the three lists, wrapped in whitespace, is a summary', () => {
-    expect(parseSummary('\n {"progress": ["Did A."], "uncertainties": [], "userActions": ["Approve B."]} \n')).toEqual({
+  const valid = (headline: unknown) => JSON.stringify({ headline, progress: ['A'], uncertainties: [], userActions: [] })
+
+  test('JSON with the headline and the three lists, wrapped in whitespace, is a summary', () => {
+    expect(parseSummary('\n {"headline": "Did A", "progress": ["Did A."], "uncertainties": [], "userActions": ["Approve B."]} \n')).toEqual({
+      headline: 'Did A',
       progress: ['Did A.'],
       uncertainties: [],
       userActions: ['Approve B.'],
@@ -192,19 +218,33 @@ describe('reading the answer', () => {
 
   test('items past a list limit are dropped', () => {
     const many = (count: number) => Array.from({ length: count }, (_, index) => `S${index}`)
-    const parsed = parseSummary(JSON.stringify({ progress: many(6), uncertainties: many(7), userActions: many(6) }))
+    const parsed = parseSummary(JSON.stringify({ headline: 'H', progress: many(6), uncertainties: many(7), userActions: many(6) }))
     expect(parsed?.progress).toEqual(many(4))
     expect(parsed?.uncertainties).toEqual(many(5))
     expect(parsed?.userActions).toEqual(many(5))
   })
 
+  test('a headline of 120 characters is kept whole; a longer one is cut to 120 characters, never inside a character', () => {
+    expect(parseSummary(valid('x'.repeat(120)))?.headline).toBe('x'.repeat(120))
+    expect(parseSummary(valid('x'.repeat(121)))?.headline).toBe('x'.repeat(120))
+    expect(parseSummary(valid('😀'.repeat(121)))?.headline).toBe('😀'.repeat(120))
+  })
+
+  test('a missing, empty, blank or non-string headline is a failure', () => {
+    expect(parseSummary('{"progress": ["A"], "uncertainties": [], "userActions": []}')).toBeUndefined()
+    expect(parseSummary(valid(''))).toBeUndefined()
+    expect(parseSummary(valid('   '))).toBeUndefined()
+    expect(parseSummary(valid(3))).toBeUndefined()
+    expect(parseSummary(valid('H'))?.headline).toBe('H')
+  })
+
   test('an empty progress, a missing list, a non-string item, a sentence over 600 characters, or text that is not JSON is a failure', () => {
-    expect(parseSummary('{"progress": [], "uncertainties": [], "userActions": []}')).toBeUndefined()
-    expect(parseSummary('{"progress": ["A"], "uncertainties": []}')).toBeUndefined()
-    expect(parseSummary('{"progress": ["A", 3], "uncertainties": [], "userActions": []}')).toBeUndefined()
-    expect(parseSummary(JSON.stringify({ progress: ['x'.repeat(601)], uncertainties: [], userActions: [] }))).toBeUndefined()
-    expect(parseSummary(JSON.stringify({ progress: ['x'.repeat(600)], uncertainties: [], userActions: [] }))?.progress).toHaveLength(1)
-    expect(parseSummary('```json\n{"progress": ["A"], "uncertainties": [], "userActions": []}\n```')).toBeUndefined()
+    expect(parseSummary('{"headline": "H", "progress": [], "uncertainties": [], "userActions": []}')).toBeUndefined()
+    expect(parseSummary('{"headline": "H", "progress": ["A"], "uncertainties": []}')).toBeUndefined()
+    expect(parseSummary('{"headline": "H", "progress": ["A", 3], "uncertainties": [], "userActions": []}')).toBeUndefined()
+    expect(parseSummary(JSON.stringify({ headline: 'H', progress: ['x'.repeat(601)], uncertainties: [], userActions: [] }))).toBeUndefined()
+    expect(parseSummary(JSON.stringify({ headline: 'H', progress: ['x'.repeat(600)], uncertainties: [], userActions: [] }))?.progress).toHaveLength(1)
+    expect(parseSummary('```json\n{"headline": "H", "progress": ["A"], "uncertainties": [], "userActions": []}\n```')).toBeUndefined()
     expect(parseSummary('Here is the report.')).toBeUndefined()
   })
 })
@@ -217,10 +257,18 @@ describe('retrying', () => {
 })
 
 describe('a 1-hour report from one 15-minute report', () => {
-  test('takes that report summary and names it as its part', () => {
-    const child = quarter(10, 15, 'Only work')
+  test('takes that report summary, headline included, and names it as its part', () => {
+    const child = { ...quarter(10, 15, 'Only work'), summary: { headline: 'Did the only work', ...summary('Only work') } }
     const made = hourFromOne(child, { level: 'hour', start: at(10, 0), end: at(11, 0) }, 3, at(11, 1))
     expect(made).toEqual({ level: 'hour', start: at(10, 0), end: at(11, 0), summary: child.summary, changes: 3, parts: [child.start], madeAt: at(11, 1) })
+    expect(made.summary.headline).toBe('Did the only work')
+  })
+})
+
+describe('the headline shown', () => {
+  test('is the headline, or for a report stored before headlines existed its first progress sentence', () => {
+    expect(headlineOf({ headline: 'Shipped it', ...summary('First sentence') })).toBe('Shipped it')
+    expect(headlineOf(summary('First sentence'))).toBe('First sentence')
   })
 })
 

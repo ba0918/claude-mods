@@ -49,6 +49,16 @@ describe('stored file', () => {
     expect(parse(serialize(original).text ?? '')).toEqual(original)
   })
 
+  test('a report with a headline keeps it; one stored before headlines existed still loads; a headline that is not a string fails', () => {
+    const base = { level: 'quarter' as const, start: 0, end: 900_000, changes: 2, parts: [], madeAt: 901_000 }
+    const headed = { ...base, summary: { headline: 'Did A', progress: ['Did A.'], uncertainties: [], userActions: [] } }
+    const older = { ...base, summary: { progress: ['Did A.'], uncertainties: [], userActions: [] } }
+    const original = file({ reports: [headed, older] })
+    expect(parse(serialize(original).text ?? '')).toEqual(original)
+    const wrong = JSON.stringify({ version: 1, ...file(), reports: [{ ...base, summary: { headline: 3, progress: ['A'], uncertainties: [], userActions: [] } }] })
+    expect(parse(wrong)).toBeUndefined()
+  })
+
   test('an older file without reports loads with none', () => {
     const { reports: _reports, failed: _failed, ...older } = file()
     const parsed = parse(JSON.stringify({ version: 1, ...older }))

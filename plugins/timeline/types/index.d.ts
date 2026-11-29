@@ -47,8 +47,10 @@ export type TimelineReportLevel = 'quarter' | 'hour'
 /** One period of a session, aligned to the local clock; `end` is exclusive. */
 export type TimelinePeriod = { level: TimelineReportLevel; start: number; end: number }
 
-/** A report's three lists of short sentences. */
+/** A report's headline and three lists of short sentences. */
 export type TimelineSummary = {
+  /** One sentence naming the main result of the period; absent in a report stored before headlines existed. */
+  headline?: string
   progress: readonly string[]
   uncertainties: readonly string[]
   userActions: readonly string[]

@@ -24,14 +24,17 @@ function summary(progress: readonly string[], more: Partial<TimelineSummary> = {
   return { progress, uncertainties: [], userActions: [], ...more }
 }
 
-function quarter(h: number, m: number, progress: readonly string[], more: Partial<TimelineReport> = {}): TimelineReport {
+/** A 15-minute report; `headline` undefined is one stored before headlines existed. */
+function quarter(h: number, m: number, headline: string | undefined, more: Partial<TimelineReport> = {}, progress: readonly string[] = [`Progress of ${h}:${m}`]): TimelineReport {
   const start = at(h, m)
-  return { level: 'quarter', start, end: start + 15 * MINUTE, summary: summary(progress), changes: 1, parts: [], madeAt: start + 16 * MINUTE, ...more }
+  const made = summary(progress, headline === undefined ? {} : { headline })
+  return { level: 'quarter', start, end: start + 15 * MINUTE, summary: made, changes: 1, parts: [], madeAt: start + 16 * MINUTE, ...more }
 }
 
-function hour(h: number, progress: readonly string[], parts: readonly number[]): TimelineReport {
+function hour(h: number, headline: string | undefined, parts: readonly number[], progress: readonly string[] = [`Progress of the hour ${h}`]): TimelineReport {
   const start = at(h, 0)
-  return { level: 'hour', start, end: start + 60 * MINUTE, summary: summary(progress), changes: 2, parts, madeAt: start + 61 * MINUTE }
+  const made = summary(progress, headline === undefined ? {} : { headline })
+  return { level: 'hour', start, end: start + 60 * MINUTE, summary: made, changes: 2, parts, madeAt: start + 61 * MINUTE }
 }
 
 function treeWith(batches: readonly { at: number; patches: readonly Patch[] }[]): Tree {
@@ -117,11 +120,14 @@ async function keysOf(ui: Awaited<ReturnType<typeof reportsTab>>, pattern: RegEx
 }
 
 const SPEC_REPORTS = [
-  quarter(0, 0, ['Had the reference screen code read and received the description']),
-  quarter(0, 15, ['Read the brainstorm record and wrote the case up with sources']),
-  hour(0, ['Looked into the reference screens and wrote up the case'], [at(0, 0), at(0, 15)]),
-  quarter(2, 15, ['Compared dsh and the mod in a table, and published a mock with four layouts']),
+  quarter(0, 0, "Had the reference's screen code read"),
+  quarter(0, 15, 'Wrote up the cases of proceeding without evidence'),
+  hour(0, "Studied the reference's screens and wrote up the case", [at(0, 0), at(0, 15)]),
+  quarter(2, 15, 'Compared the reference and the mod, and published a mock'),
 ]
+
+/** A blank row between the parts of the list. */
+const BLANK = ' '
 
 describe('the Reports tab', () => {
   test('reports ending 00:15, 00:30 and 02:30 at 02:31: the hours, the reports, one gap row, and no row for 01:00–02:00', async ($, on) => {
@@ -130,59 +136,142 @@ describe('the Reports tab', () => {
     const ui = await reportsTab($)
     expect(await bodyRows(ui)).toEqual([
       'now 02:31',
+      BLANK,
       '02:00–03:00',
-      ' ▌02:30',
-      ' ▌Compared dsh and the mod in a table, and published a',
-      ' ▌mock with four layouts',
+      ' ▌02:30  Compared the reference and the mod, and publishe…',
+      BLANK,
       '   no activity 1h45m (00:30–02:15)',
-      '00:00–01:00  Looked into the reference screens and wrote …',
-      '  00:30',
-      '  Read the brainstorm record and wrote the case up with',
-      '  sources',
-      '  00:15',
-      '  Had the reference screen code read and received the',
-      '  description',
+      BLANK,
+      "00:00–01:00  Studied the reference's screens and wrote up…",
+      ' ▌00:30  Wrote up the cases of proceeding without evidence',
+      " ▌00:15  Had the reference's screen code read",
     ])
     await ui.unmount()
   })
 
-  test('every row fits the pane, and a long first sentence is cut on its second row with an ellipsis', async ($, on) => {
+  test('ten 15-minute reports over six hours, with gaps at the top, inside an hour and across hours, old reports and failed periods', async ($, on) => {
+    const world = installWorld(on, { now: at(5, 40) })
+    const long = 'レポートの一覧を一件一行にし、見出しをモデルに書かせるようにした'
+    const reports = [
+      quarter(0, 45, 'Set up the repository'),
+      quarter(1, 0, 'Wrote the first tests'),
+      quarter(1, 15, 'Made the first tests pass'),
+      quarter(3, 0, undefined, {}, ['Old report without a headline']),
+      quarter(3, 15, 'Fixed the wrapping of wide text'),
+      quarter(3, 45, 'Merged the fix into main'),
+      hour(3, undefined, [at(3, 0), at(3, 15), at(3, 45)], ['Old hour without a headline']),
+      quarter(4, 0, 'Read the spec change'),
+      quarter(4, 15, long),
+      quarter(4, 45, 'Drew the tab from the new rows'),
+      hour(4, 'Rebuilt the Reports tab around headlines', [at(4, 0), at(4, 15), at(4, 45)]),
+      quarter(5, 0, 'Checked the tab on a real screen'),
+    ]
+    const failed: TimelinePeriod[] = [
+      { level: 'quarter', start: at(3, 30), end: at(3, 45) },
+      { level: 'hour', start: at(1, 0), end: at(2, 0) },
+    ]
+    await resumed($, world, { reports, failed, lastPromptAt: at(3, 20) })
+    const ui = await reportsTab($)
+    const rows = await bodyRows(ui)
+    expect(rows).toEqual([
+      'now 05:40',
+      BLANK,
+      '   no activity 25m (05:15–05:40)',
+      BLANK,
+      '05:00–06:00',
+      ' ▌05:15  Checked the tab on a real screen',
+      BLANK,
+      '04:00–05:00  Rebuilt the Reports tab around headlines',
+      ' ▌05:00  Drew the tab from the new rows',
+      BLANK,
+      '   no activity 15m (04:30–04:45)',
+      BLANK,
+      ' ▌04:30  レポートの一覧を一件一行にし、見出しをモデルに書…',
+      ' ▌04:15  Read the spec change',
+      BLANK,
+      '03:00–04:00  Old hour without a headline',
+      ' ▌04:00  Merged the fix into main',
+      `  03:45  ${EN.reportFailed}`,
+      ' ▌03:30  Fixed the wrapping of wide text',
+      ' ▌03:15  Old report without a headline',
+      BLANK,
+      '   no activity 1h30m (01:30–03:00)',
+      BLANK,
+      `01:00–02:00  ${EN.reportFailed}`,
+      ' ▌01:30  Made the first tests pass',
+      ' ▌01:15  Wrote the first tests',
+      BLANK,
+      '00:00–01:00',
+      ' ▌01:00  Set up the repository',
+    ])
+    for (const row of rows) expect(cellWidth(row)).toBeLessThanOrEqual(ROW)
+    expect(rows.some((row, index) => row === BLANK && rows[index + 1] === BLANK)).toBe(false)
+    expect(rows.at(-1)).not.toBe(BLANK)
+    await ui.unmount()
+  })
+
+  test('a long headline is cut on its one row with an ellipsis, and no progress sentence is shown', async ($, on) => {
     const world = installWorld(on, { now: at(1, 0) })
     const long = 'word '.repeat(60).trim()
-    await resumed($, world, { reports: [quarter(0, 30, [long, 'A second sentence never shown in the tab'])] })
+    await resumed($, world, { reports: [quarter(0, 30, long, {}, ['A progress sentence never shown in the tab'])] })
     const ui = await reportsTab($)
     const rows = await bodyRows(ui)
     for (const row of rows) expect(cellWidth(row)).toBeLessThanOrEqual(ROW)
     const sentence = rows.filter(row => row.includes('word'))
-    expect(sentence).toHaveLength(2)
-    expect(sentence[1]?.endsWith('…')).toBe(true)
-    expect(rows.join('\n')).not.toContain('A second sentence')
+    expect(sentence).toHaveLength(1)
+    expect(sentence[0]?.startsWith(' ▌00:45  word')).toBe(true)
+    expect(sentence[0]?.endsWith('…')).toBe(true)
+    expect(rows.join('\n')).not.toContain('A progress sentence')
     await ui.unmount()
   })
 
-  test('only a report made after the last prompt carries the new-change rule', async ($, on) => {
+  test('every report has the rule: in the new-change colour when made after the last prompt, dimmed otherwise', async ($, on) => {
     const world = installWorld(on, { now: at(1, 0) })
-    await resumed($, world, { reports: [quarter(0, 0, ['Older work']), quarter(0, 15, ['Newer work'])], lastPromptAt: at(0, 20) })
+    await resumed($, world, { reports: [quarter(0, 0, 'Older work'), quarter(0, 15, 'Newer work')], lastPromptAt: at(0, 20) })
     const ui = await reportsTab($)
-    const rows = await bodyRows(ui)
-    expect(rows.filter(row => row.startsWith(' ▌'))).toEqual([' ▌00:30', ' ▌Newer work'])
-    expect(rows).toContain('  Older work')
-    const rule = findNode(await ui.drawn(), props => props.color === 'claude')
-    expect(textOf(rule)).toBe('▌')
+    expect((await bodyRows(ui)).filter(row => row.startsWith(' ▌'))).toEqual([' ▌00:30  Newer work', ' ▌00:15  Older work'])
+    const rules = runsOf(await ui.drawn()).filter(run => run.text === '▌')
+    expect(rules.map(run => [run.props.color, run.props.dimColor])).toEqual([
+      ['claude', undefined],
+      [undefined, true],
+    ])
     await ui.unmount()
   })
 
-  test('a new 1-hour report carries the rule in front of its hour row', async ($, on) => {
+  test('the current time and a report end time are dimmed; the hour range is bold and its headline dimmed', async ($, on) => {
+    const world = installWorld(on, { now: at(2, 31) })
+    await resumed($, world, { reports: SPEC_REPORTS })
+    const ui = await reportsTab($)
+    const runs = runsOf(await ui.drawn())
+    expect(runs.find(run => run.text === 'now 02:31')?.props.dimColor).toBe(true)
+    expect(runs.find(run => run.text === '00:30')?.props.dimColor).toBe(true)
+    expect(runs.find(run => run.text === '00:00–01:00')?.props.bold).toBe(true)
+    expect(runs.find(run => run.text.includes("Studied the reference's"))?.props.dimColor).toBe(true)
+    expect(runs.find(run => run.text.includes('Wrote up the cases'))?.props.dimColor).toBeUndefined()
+    await ui.unmount()
+  })
+
+  test('an hour row carries no rule, even when its 1-hour report is new', async ($, on) => {
     const world = installWorld(on, { now: at(2, 31) })
     await resumed($, world, { reports: SPEC_REPORTS, lastPromptAt: at(0, 50) })
     const ui = await reportsTab($)
-    expect((await bodyRows(ui)).find(row => row.includes('00:00–01:00'))).toBe('▌00:00–01:00  Looked into the reference screens and wrote…')
+    expect((await bodyRows(ui)).find(row => row.includes('00:00–01:00'))).toBe("00:00–01:00  Studied the reference's screens and wrote up…")
+    await ui.unmount()
+  })
+
+  test('a report stored before headlines existed shows its first progress sentence in place of the headline', async ($, on) => {
+    const world = installWorld(on, { now: at(1, 0) })
+    await resumed($, world, { reports: [quarter(0, 0, undefined, {}, ['Old first sentence', 'Old second sentence'])] })
+    const ui = await reportsTab($)
+    const rows = await bodyRows(ui)
+    expect(rows).toContain(' ▌00:15  Old first sentence')
+    expect(rows.join('\n')).not.toContain('Old second sentence')
     await ui.unmount()
   })
 
   test('an hour whose 1-hour report failed says report failed on its row', async ($, on) => {
     const world = installWorld(on, { now: at(2, 0) })
-    await resumed($, world, { reports: [quarter(0, 0, ['A']), quarter(0, 15, ['B'])], failed: [{ level: 'hour', start: at(0, 0), end: at(1, 0) }] })
+    await resumed($, world, { reports: [quarter(0, 0, 'A'), quarter(0, 15, 'B')], failed: [{ level: 'hour', start: at(0, 0), end: at(1, 0) }] })
     const ui = await reportsTab($)
     expect(await bodyRows(ui)).toContain(`00:00–01:00  ${EN.reportFailed}`)
     expect(await keysOf(ui, /^report:hour:/)).toEqual([])
@@ -194,7 +283,7 @@ describe('the Reports tab', () => {
     const tree = treeWith([{ at: at(0, 2), patches: [{ id: 'a', title: 'Refresh API' }] }])
     await resumed($, world, { trees: [tree], reports: SPEC_REPORTS, failed: [{ level: 'quarter', start: at(0, 30), end: at(0, 45) }], lastPromptAt: at(1, 30) })
     const narrow = await reportsTab($, 'inline', 'desktop')
-    expect(textOf(await narrow.drawn())).toContain('Compared dsh')
+    expect(textOf(await narrow.drawn())).toContain('Compared the reference')
     await narrow.unmount()
     const ui = await reportsTab($, 'dock', 'desktop')
     expect(textOf(await ui.drawn())).toContain(EN.noActivity)
@@ -207,7 +296,7 @@ describe('the Reports tab', () => {
 
   test('a failed period is one dimmed row with its time and report failed', async ($, on) => {
     const world = installWorld(on, { now: at(1, 0) })
-    await resumed($, world, { reports: [quarter(0, 0, ['Work'])], failed: [{ level: 'quarter', start: at(0, 15), end: at(0, 30) }] })
+    await resumed($, world, { reports: [quarter(0, 0, 'Work')], failed: [{ level: 'quarter', start: at(0, 15), end: at(0, 30) }] })
     const ui = await reportsTab($)
     const rows = await bodyRows(ui)
     expect(rows).toContain(`  00:30  ${EN.reportFailed}`)
@@ -226,21 +315,21 @@ describe('the Reports tab', () => {
 
   test('with reports off the tab says so, naming the setting, above the stored reports', { options: { reports: false } }, async ($, on) => {
     const world = installWorld(on, { now: at(1, 0) })
-    await resumed($, world, { reports: [quarter(0, 0, ['Stored work'])] })
+    await resumed($, world, { reports: [quarter(0, 0, 'Stored work')] })
     const ui = await reportsTab($)
     const rows = await bodyRows(ui)
     expect(rows[0]).toBe(EN.reportsOff)
+    expect(rows).toContain(' ▌00:15  Stored work')
     expect(EN.reportsOff).toContain('reports')
-    expect(rows).toContain('  Stored work')
     await ui.unmount()
   })
 
-  test('narrow, the tab shows the newest three 15-minute reports, each as its end time and first sentence on one row, and the tabs', async ($, on) => {
+  test('narrow, the tab shows the newest three 15-minute reports, each drawn as in the list, and the tabs', async ($, on) => {
     const world = installWorld(on, { now: at(1, 0) })
-    const reports = [0, 15, 30, 45].map(m => quarter(0, m, [`Work of ${m}`, 'Second']))
+    const reports = [0, 15, 30, 45].map(m => quarter(0, m, `Work of ${m}`, {}, ['Second']))
     await resumed($, world, { reports })
     const ui = await reportsTab($, 'inline')
-    expect(await bodyRows(ui)).toEqual(['01:00  Work of 45', '00:45  Work of 30', '00:30  Work of 15'])
+    expect(await bodyRows(ui)).toEqual([' ▌01:00  Work of 45', ' ▌00:45  Work of 30', ' ▌00:30  Work of 15'])
     await ui.unmount()
   })
 
@@ -261,9 +350,9 @@ describe('report details', () => {
     { at: at(0, 5), patches: [{ id: 'b', status: 'active', note: 'Writing' }] },
     { at: at(0, 9), patches: [{ id: 'a', status: 'done', note: '224 tests pass' }] },
   ])
-  const detailed = quarter(0, 0, ['Finished the refresh API; 224 tests pass.', 'Started the docs.'], {
+  const detailed = quarter(0, 0, 'Finished the refresh API', {
     changes: 4,
-    summary: summary(['Finished the refresh API; 224 tests pass.', 'Started the docs.'], { userActions: ['Approve the merge.'] }),
+    summary: summary(['Finished the refresh API; 224 tests pass.', 'Started the docs.'], { headline: 'Finished the refresh API', userActions: ['Approve the merge.'] }),
   })
 
   test('a 15-minute report with two progress sentences, no uncertainty and one user action over two tasks', async ($, on) => {
@@ -281,6 +370,46 @@ describe('report details', () => {
     const rows = rowsOf(await ui.drawn())
     expect(rows.filter(row => row.startsWith('- '))).toEqual(['- Finished the refresh API; 224 tests pass.', '- Started the docs.', '- Approve the merge.'])
     expect(await keysOf(ui, /^report-task:/)).toEqual(['report-task:tree-1:a', 'report-task:tree-1:b'])
+    await ui.unmount()
+  })
+
+  test('under the title row, the headline in bold, then the number of changes dimmed', async ($, on) => {
+    const world = installWorld(on, { now: at(1, 0) })
+    await resumed($, world, { trees: [tasks], reports: [detailed] })
+    const ui = await reportsTab($)
+    await ui.press({ key: `report:quarter:${at(0, 0)}` })
+    const rows = rowsOf(await ui.drawn())
+    const title = rows.findIndex(row => row.includes(EN.quarterReport))
+    expect(rows.slice(title + 1, title + 3)).toEqual(['Finished the refresh API', EN.changeCount(4)])
+    const runs = runsOf(await ui.drawn())
+    expect(runs.find(run => run.text === 'Finished the refresh API')?.props.bold).toBe(true)
+    expect(runs.find(run => run.text === EN.changeCount(4))?.props.dimColor).toBe(true)
+    await ui.unmount()
+  })
+
+  test('a long headline is whole in the details, wrapped', async ($, on) => {
+    const world = installWorld(on, { now: at(1, 0) })
+    const long = `${'headline '.repeat(12)}END`
+    await resumed($, world, { reports: [quarter(0, 0, long)] })
+    const ui = await reportsTab($)
+    await ui.press({ key: `report:quarter:${at(0, 0)}` })
+    const rows = rowsOf(await ui.drawn())
+    const title = rows.findIndex(row => row.includes(EN.quarterReport))
+    const count = rows.indexOf(EN.changeCount(1))
+    expect(count - title).toBeGreaterThan(2)
+    expect(rows.slice(title + 1, count).join(' ')).toBe(long)
+    for (const row of rows) expect(cellWidth(row)).toBeLessThanOrEqual(ROW)
+    await ui.unmount()
+  })
+
+  test('a report stored before headlines existed shows its first progress sentence as the headline', async ($, on) => {
+    const world = installWorld(on, { now: at(1, 0) })
+    await resumed($, world, { reports: [quarter(0, 0, undefined, {}, ['Old first sentence'])] })
+    const ui = await reportsTab($)
+    await ui.press({ key: `report:quarter:${at(0, 0)}` })
+    const rows = rowsOf(await ui.drawn())
+    const title = rows.findIndex(row => row.includes(EN.quarterReport))
+    expect(rows[title + 1]).toBe('Old first sentence')
     await ui.unmount()
   })
 
@@ -319,7 +448,7 @@ describe('report details', () => {
   test('every sentence is whole in the details, wrapped, one list item each', async ($, on) => {
     const world = installWorld(on, { now: at(1, 0) })
     const long = `${'word '.repeat(40)}END`
-    await resumed($, world, { reports: [quarter(0, 0, [long])] })
+    await resumed($, world, { reports: [quarter(0, 0, 'Headline', {}, [long])] })
     const ui = await reportsTab($)
     await ui.press({ key: `report:quarter:${at(0, 0)}` })
     const rows = rowsOf(await ui.drawn())
@@ -341,7 +470,9 @@ describe('report details', () => {
     expect(text).toContain('00:00–01:00')
     expect(text).toContain(EN.includedReports)
     expect(await keysOf(ui, /^report-part:/)).toEqual([`report-part:${at(0, 15)}`, `report-part:${at(0, 0)}`])
-    expect(rowsOf(await ui.drawn())).toContain('00:30  Read the brainstorm record and wrote the case up w…')
+    const included = rowsOf(await ui.drawn())
+    expect(included).toContain('00:30  Wrote up the cases of proceeding without evidence')
+    expect(included).toContain("00:15  Had the reference's screen code read")
     await ui.press({ key: `report-part:${at(0, 15)}` })
     text = textOf(await ui.drawn(), '\n')
     expect(text).toContain(EN.quarterReport)
