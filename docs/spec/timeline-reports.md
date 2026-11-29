@@ -70,6 +70,9 @@ One call of `$.model.complete` per report, with the model the setting `reportMod
     notes state none.
   - No comment on the record itself or on what it lacks, and no guessing.
   - The answer is JSON only, in the language the notes are written in.
+  - The request ends, after the record, by asking for that language once more. Asked for in
+    the instructions alone, one of 20 periods of a real session was answered in English for
+    Japanese notes (its task titles began with English words); with the closing line, none.
 - An answer is accepted when it parses as the headline and the three lists within the limits
   above. Items past a list's limit are dropped, and a headline past its limit is cut to it; a
   missing or empty `headline`, or an empty `progress`, is a failure.
