@@ -22,5 +22,7 @@ What the repository and each mod must do. These state present requirements.
   made, how, what they cost, the Reports tab.
 - [agent-rows](spec/agent-rows.md): the model, effort, context gauge and elapsed time in the
   rows of the agent list under the prompt.
+- [statusline-companion](spec/statusline-companion.md): the cache countdown, the Fable allowance
+  and its warning, added to the status line of the `claude-statusline` command.
 
 The glossary is [CONTEXT.md](../CONTEXT.md) at the repository root.
