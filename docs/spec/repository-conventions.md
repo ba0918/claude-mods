@@ -1,7 +1,7 @@
 # Repository conventions
 
 What every mod in this repository shares: where a mod lives, how the repository is offered as a
-marketplace, its licence, and which documents exist in which languages. A mod's own behaviour is
+marketplace, how a mod is released, its licence, and which documents exist in which languages. A mod's own behaviour is
 in that mod's specification.
 
 ## Layout
@@ -32,6 +32,36 @@ Success: `claude plugin validate .` at the repository root reports no error, and
 `plugins[].name` equals the set of mod folder names.
 Counter-example: a mod folder added under `plugins/` without an entry in `marketplace.json`.
 
+## Releases
+
+Claude Code decides whether an installed mod has an update by comparing version strings, not
+commits: while `version` in a mod's `plugin.json` stays the same, nobody who installed the mod
+receives the commits pushed after it. So a change reaches users only through a release.
+
+- A mod's version is the `version` in `plugins/<mod>/.claude-plugin/plugin.json`, and is
+  declared nowhere else. The mod's entry in `marketplace.json` has no `version`.
+- Versions follow Semantic Versioning. Below 1.0.0, a new feature or a change that breaks what a
+  user relied on raises the minor number, and a fix raises the patch number.
+- `plugins/<mod>/CHANGELOG.md` records what a user of the mod can notice: one section per
+  release, newest first, under an `Unreleased` section at the top. An entry is written in the
+  commit that makes the change, says what changed and what that does to someone who has the mod
+  installed, and is marked `**BREAKING**` when it breaks what a user relied on.
+- A commit that changes what a user of the mod can notice is delivered by the next release.
+  Until then the version stays as it is, and the change is listed under `Unreleased`.
+- A release is one commit that sets the new `version`, turns `Unreleased` into the heading
+  `## [<version>] - <date>`, and leaves a new empty `Unreleased` above it. The heading links to
+  the comparison of the mod's previous tag with this one; a mod's first release links to its
+  tag. The tag `<mod>-v<version>` is created on that commit after the mod's tests and
+  `claude plugin validate` pass on it, and is pushed together with the commit.
+- A pushed tag is never moved or reused. A mistake in a release is fixed by a new release.
+
+Success: for every tag `<mod>-v<version>`, `git show <tag>:plugins/<mod>/.claude-plugin/plugin.json`
+holds that version and `git show <tag>:plugins/<mod>/CHANGELOG.md` has a `## [<version>]`
+heading; no entry of `plugins[]` in `marketplace.json` has a `version`; and `git diff <latest tag of the mod>..main -- plugins/<mod>` either is empty, changes
+nothing a user can notice, or comes with entries under `Unreleased`.
+Counter-example: a feature merged into `main` and pushed with `version` unchanged and no entry
+under `Unreleased`: installed copies never receive it, and nothing records that it is waiting.
+
 ## Licence
 
 - The repository is licensed under MIT; the text is in `LICENSE` at the root.
@@ -51,7 +81,7 @@ Japanese; development documents are not.
 | Document | Languages |
 |---|---|
 | `README.md` at the root, `plugins/<mod>/README.md` | English and Japanese |
-| Everything under `docs/`, `CONTEXT.md`, `AGENTS.md`, `THIRD_PARTY_NOTICES.md`, `LICENSE` | English only |
+| Everything under `docs/`, `CONTEXT.md`, `AGENTS.md`, `THIRD_PARTY_NOTICES.md`, `CHANGELOG.md`, `LICENSE` | English only |
 | `<stem>.i18n.yaml` | A record, not a document; it has no language |
 
 A document provided in both languages is a pair, kept in the form kotowari uses for translation
@@ -99,6 +129,9 @@ Counter-example: a specification added under `docs/spec/` that `docs/README.md` 
 - An automatic check that a pair's two sides agree, in CI or as a hook. The record's format is
   kept so that such a check can be added later without changing the files.
 - Japanese sides for development documents.
+- A Japanese side for `CHANGELOG.md`.
+- An automatic check, in CI or as a hook, that a tag, the version and the changelog heading
+  agree. The release is checked by running the commands under Releases by hand.
 
 ## Rejected
 
@@ -111,6 +144,12 @@ Counter-example: a specification added under `docs/spec/` that `docs/README.md` 
   `--plugin-dir`, not installed.
 - Putting these conventions inside the timeline specification: a second mod would have no place
   to read them from.
+- Leaving `version` out of `plugin.json` so that installed copies follow the commits of `main`:
+  every push would reach users, including work that is merged but not yet tried in real use.
+- Declaring the version in the marketplace entry as well: Claude Code uses the `plugin.json`
+  value without warning, so the second declaration could only disagree.
+- One version and one tag for the whole repository: a release of one mod would look like an
+  update of every mod.
 
 ## Delegated
 

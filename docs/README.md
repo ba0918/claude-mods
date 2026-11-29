@@ -7,8 +7,8 @@ also exist in Japanese is in [Repository conventions](spec/repository-convention
 
 What the repository and each mod must do. These state present requirements.
 
-- [Repository conventions](spec/repository-conventions.md): layout, marketplace, licence,
-  document languages.
+- [Repository conventions](spec/repository-conventions.md): layout, marketplace, releases,
+  licence, document languages.
 - [timeline: task tree](spec/timeline-task-tree.md): where the mod is active, the task model,
   the tools, guidance to the model, settings.
 - [timeline: storage](spec/timeline-storage.md): the per-session files, resume and clear,
