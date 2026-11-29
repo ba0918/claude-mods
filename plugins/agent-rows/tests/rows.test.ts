@@ -31,14 +31,14 @@ describe('the row', () => {
     const world = installWorld($, on, [sonnet])
     const row = plain(await world.draw('s'))
     expect(row).toContain('Sonnet 5.5 · medium')
-    expect(row).toMatch(/│ ▎ {8}4% 44\.8K │ 11s$/)
+    expect(row).toMatch(/^▎ {8}4% 44\.8K │ Sonnet 5\.5 · medium │ 11s │ general-purpose  task s$/)
     expect(row).not.toContain('undefined')
   })
 
   test('type, two spaces, the first line of the label', async ($, on) => {
     const world = installWorld($, on, [agent('a', { type: 'Explore', label: 'Read the config\nthen the tests' })])
     const body = await world.draw('a')
-    expect(plain(body).startsWith('Explore  Read the config  ')).toBe(true)
+    expect(plain(body).endsWith('│ Explore  Read the config')).toBe(true)
     expect(plain(body)).not.toContain('then the tests')
     expect(styleOf(body, 'Explore')).toBe('2')
   })
@@ -51,7 +51,7 @@ describe('the row', () => {
   test('an agent not yet listed is drawn from its props', async ($, on) => {
     const world = installWorld($, on, [])
     const row = plain(await world.drawProps({ ...agent('a', { label: 'fresh' }), rowIds: ['a'], columns: 150, isHidden: false }))
-    expect(row).toMatch(/^general-purpose  fresh +Haiku 5\.5 · medium │ ▏ {8}4% 39\.5K │ 11s$/)
+    expect(row).toMatch(/^▏ {8}4% 39\.5K │ Haiku 5\.5 · medium │ 11s │ general-purpose  fresh$/)
   })
 
   test("the agent's own effort wins over its last request's", async ($, on) => {
@@ -101,19 +101,19 @@ describe('the row', () => {
   test('the bar fills in eighths of a cell over a darker track', async ($, on) => {
     const world = installWorld($, on, [agent('a', { tokenCount: 780_000 })])
     const body = await world.draw('a')
-    expect(plain(body)).toContain('│ ████▋   78% ')
+    expect(plain(body).startsWith('████▋   78% ')).toBe(true)
     expect(styleOf(body, '████▋')).toContain('48;2;55;55;55')
   })
 
   test('a token count of 0 shows nothing beside the percentage', async ($, on) => {
     const world = installWorld($, on, [agent('a', { tokenCount: 0 })])
-    expect(plain(await world.draw('a'))).toMatch(/│ {10}0% │ 11s$/)
+    expect(plain(await world.draw('a'))).toMatch(/^ {9}0% │ Haiku/)
   })
 
   test('without contextWindowSize the token count stands alone', async ($, on) => {
     const world = installWorld($, on, [agent('a', { contextWindowSize: undefined })])
     const row = plain(await world.draw('a'))
-    expect(row).toMatch(/│ 39\.5K │ 11s$/)
+    expect(row).toMatch(/^39\.5K │ Haiku/)
     expect(row).not.toContain('%')
   })
 
@@ -127,33 +127,46 @@ describe('the row', () => {
 
   test('the elapsed time counts from startTime while the agent runs', async ($, on) => {
     const world = installWorld($, on, [agent('a')])
-    expect(plain(await world.draw('a'))).toMatch(/ 11s$/)
+    expect(plain(await world.draw('a'))).toMatch(/│ 11s │/)
     await world.clock.advance(54_000)
-    expect(plain(await world.draw('a'))).toMatch(/ 1m 05s$/)
+    expect(plain(await world.draw('a'))).toMatch(/│ 1m 05s │/)
   })
 
   test('a stopped agent keeps the elapsed time it had when last drawn running', async ($, on) => {
     const world = installWorld($, on, [agent('a')])
-    expect(plain(await world.draw('a'))).toMatch(/ 11s$/)
+    expect(plain(await world.draw('a'))).toMatch(/│ 11s │/)
     await world.clock.advance(9_000)
     world.setAgents([agent('a', { status: 'killed', taskStatus: 'killed' })])
-    expect(plain(await world.draw('a'))).toMatch(/ 11s$/)
+    expect(plain(await world.draw('a'))).toMatch(/│ 11s │/)
     await world.clock.advance(60_000)
-    expect(plain(await world.draw('a'))).toMatch(/ 11s$/)
+    expect(plain(await world.draw('a'))).toMatch(/│ 11s │/)
   })
 
   test('an agent first drawn after it finished keeps the time of that first drawing', async ($, on) => {
     const world = installWorld($, on, [agent('a', { status: 'waiting', taskStatus: 'completed' })])
-    expect(plain(await world.draw('a'))).toMatch(/ 11s$/)
+    expect(plain(await world.draw('a'))).toMatch(/│ 11s │/)
     await world.clock.advance(30_000)
-    expect(plain(await world.draw('a'))).toMatch(/ 11s$/)
+    expect(plain(await world.draw('a'))).toMatch(/│ 11s │/)
+  })
+
+  test('an agent drawn after it was no longer listed has been forgotten, and counts from its first drawing again', async ($, on) => {
+    const killed = agent('a', { status: 'killed', taskStatus: 'killed' })
+    const world = installWorld($, on, [agent('a')])
+    await world.draw('a')
+    world.setAgents([killed])
+    await world.clock.advance(20_000)
+    expect(plain(await world.draw('a'))).toMatch(/│ 11s │/)
+    world.setAgents([agent('b')])
+    await world.draw('b')
+    world.setAgents([killed, agent('b')])
+    expect(plain(await world.draw('a'))).toMatch(/│ 31s │/)
   })
 
   test('a pending agent still counts', async ($, on) => {
     const world = installWorld($, on, [agent('a', { status: 'pending', taskStatus: 'pending' })])
     await world.draw('a')
     await world.clock.advance(4_000)
-    expect(plain(await world.draw('a'))).toMatch(/ 15s$/)
+    expect(plain(await world.draw('a'))).toMatch(/│ 15s │/)
   })
 
   test('the body uses SGR codes only, each closed by its own reset, never a full reset', async ($, on) => {
@@ -189,29 +202,60 @@ describe('columns', () => {
     agent('c', { label: 'Run the full test suite', model: 'claude-sonnet-5-5', tokenCount: 186_000, startTime: START - 301_000 }),
   ]
 
-  const columnsOf = (row: string, task: string, model: string) => [
-    cellOf(row, task),
+  /** The cells where the model, each separator, the end of the elapsed time, the type and the task start. */
+  const columnsOf = (row: string, model: string, elapsed: string, type: string, task: string) => [
     cellOf(row, model),
     ...[...row.matchAll(/│/g)].map(m => cellWidth(row.slice(0, m.index))),
-    cellWidth(row),
+    cellOf(row, ` ${elapsed} `) + cellWidth(elapsed),
+    cellOf(row, type, row.lastIndexOf('│')),
+    cellOf(row, task),
   ]
 
-  test('the task, the model, the bar and the elapsed time start in the same cell in every row, a Japanese task included', async ($, on) => {
+  test('the bar, the model, the elapsed time, the type and the task start in the same cell in every row, a Japanese task included', async ($, on) => {
     const world = installWorld($, on, three())
-    const a = columnsOf(plain(await world.draw('a')), 'Review', 'Haiku')
-    const b = columnsOf(plain(await world.draw('b')), 'ストレージ', 'Opus')
-    const c = columnsOf(plain(await world.draw('c')), 'Run the', 'Sonnet')
-    expect(b).toEqual(a)
-    expect(c).toEqual(a)
-    expect(a[0]).toBe(17)
-    expect(a.at(-1)).toBe(150)
+    const a = plain(await world.draw('a'))
+    const b = plain(await world.draw('b'))
+    const c = plain(await world.draw('c'))
+    const cells = [
+      columnsOf(a, 'Haiku', '11s', 'general-purpose', 'Review'),
+      columnsOf(b, 'Opus', '11s', 'Explore', 'ストレージ'),
+      columnsOf(c, 'Sonnet', '5m 12s', 'general-purpose', 'Run the'),
+    ]
+    expect(cells[1]).toEqual(cells[0])
+    expect(cells[2]).toEqual(cells[0])
+    expect(a).toMatch(/^▏ {8}4% 39\.5K  │ Haiku 5\.5 · medium  │    11s │ general-purpose  Review storage module$/)
+    expect(b).toMatch(/^▉ {7}16% 156\.2K │ Opus 5\.5 · high {5}│    11s │ Explore {10}ストレージの呼び出し元を探す$/)
+    expect(c).toMatch(/│ 5m 12s │ general-purpose  Run the full test suite$/)
+    expect(cells[0]?.at(-1)).toBe(69)
   })
 
-  test('the task is cut with an ellipsis when it does not fit, and nothing else is', async ($, on) => {
-    const world = installWorld($, on, [agent('a', { label: 'x'.repeat(200) })])
+  test('a task that grows from 20 cells to 60 moves no other column and asks for no redraw', async ($, on) => {
+    const world = installWorld($, on, [agent('a', { label: 'x'.repeat(20) }), agent('b')])
+    const before = [plain(await world.draw('a')), plain(await world.draw('b'))]
+    world.setAgents([agent('a', { label: 'x'.repeat(60) }), agent('b')])
+    const after = [plain(await world.draw('a')), plain(await world.draw('b'))]
+    const fixed = (row: string) => row.slice(0, row.indexOf('general-purpose  ') + 'general-purpose  '.length)
+    expect(after.map(fixed)).toEqual(before.map(fixed))
+    expect(cellOf(after[0]!, 'x')).toBe(cellOf(before[0]!, 'x'))
+    expect(cellWidth(after[0]!) - cellWidth(before[0]!)).toBe(40)
+    expect(world.redraws()).toBe(0)
+  })
+
+  test('the task starts in the same cell in a terminal 200 columns wide as in one 120 wide', async ($, on) => {
+    const world = installWorld($, on, three())
+    for (const id of ['a', 'b', 'c']) {
+      const wide = plain(await world.draw(id, { columns: 200 }))
+      const narrow = plain(await world.draw(id, { columns: 120 }))
+      expect(wide).toBe(narrow)
+    }
+  })
+
+  test('the task is last, not padded, and cut with an ellipsis when it does not fit; nothing else is cut', async ($, on) => {
+    const world = installWorld($, on, [agent('a', { label: 'x'.repeat(200) }), agent('b', { label: 'short' })])
     const row = plain(await world.draw('a'))
-    expect(row).toContain('x…  Haiku 5.5 · medium │')
+    expect(row).toMatch(/^▏ {8}4% 39\.5K │ Haiku 5\.5 · medium │ 11s │ general-purpose  x+…$/)
     expect(cellWidth(row)).toBe(150)
+    expect(plain(await world.draw('b')).endsWith('general-purpose  short')).toBe(true)
   })
 
   test('agents without a row on screen do not widen the columns: finished ones still in rowIds, nested ones, ones without a row', async ($, on) => {
@@ -221,31 +265,31 @@ describe('columns', () => {
       agent('nested', { type: 'another-long-agent-type', parentId: 'a', model: 'claude-opus-5-5', effort: 'xhigh' }),
       agent('gone', { type: 'yet-another-long-type', hasRow: false }),
     ])
-    expect(plain(await world.draw('a'))).toMatch(/^general-purpose  task a +Haiku 5\.5 · medium │ ▏ {8}4% 39\.5K │ 11s$/)
+    expect(plain(await world.draw('a'))).toMatch(/^▏ {8}4% 39\.5K │ Haiku 5\.5 · medium │ 11s │ general-purpose  task a$/)
   })
 
   test('when one agent finishes, the next drawing computes the widths from the rest', async ($, on) => {
     const agents = [agent('a'), agent('b', { type: 'statusline-setup-long' })]
     const world = installWorld($, on, agents)
-    expect(cellOf(plain(await world.draw('a')), 'task a')).toBe(23)
+    expect(cellOf(plain(await world.draw('a')), 'task a')).toBe(70)
     world.setAgents([agents[0]!, { ...agents[1]!, status: 'completed', taskStatus: 'completed' }])
-    expect(cellOf(plain(await world.draw('a')), 'task a')).toBe(17)
+    expect(cellOf(plain(await world.draw('a')), 'task a')).toBe(64)
   })
 
   test('below 20 cells of task, the elapsed time is dropped for every row at once', async ($, on) => {
-    // The type and its gap take 17 cells; the model 18, the gauge 17, the elapsed time 3, the
-    // separators and the gap before the model 11: 83 columns leave the task 20.
+    // The gauge takes 17 cells, the model 18, the elapsed time 3, the three separators 9, the
+    // type and its gap 17: 84 columns leave the task 20.
     const world = installWorld($, on, [agent('a', { label: 'short' }), agent('b', { label: 'a much longer task than the other one' })])
-    expect(plain(await world.draw('a', { columns: 83 }))).toMatch(/│ 11s$/)
-    for (const id of ['a', 'b']) expect(plain(await world.draw(id, { columns: 82 }))).toMatch(/medium │ ▏ {8}4% 39\.5K$/)
+    expect(plain(await world.draw('a', { columns: 84 }))).toMatch(/│ 11s │/)
+    for (const id of ['a', 'b']) expect(plain(await world.draw(id, { columns: 83 }))).toMatch(/^▏ {8}4% 39\.5K │ Haiku 5\.5 · medium │ general-purpose  /)
   })
 
   test('then the gauge, then the model and effort', async ($, on) => {
     const world = installWorld($, on, [agent('a'), agent('b')])
-    expect(plain(await world.draw('a', { columns: 77 }))).toMatch(/39\.5K$/)
-    for (const id of ['a', 'b']) expect(plain(await world.draw(id, { columns: 76 }))).toMatch(new RegExp(`^general-purpose  task ${id} +Haiku 5\\.5 · medium$`))
-    expect(plain(await world.draw('a', { columns: 57 }))).toMatch(/medium$/)
-    for (const id of ['a', 'b']) expect(plain(await world.draw(id, { columns: 56 }))).toBe(`general-purpose  task ${id}`)
+    expect(plain(await world.draw('a', { columns: 78 }))).toMatch(/^▏/)
+    for (const id of ['a', 'b']) expect(plain(await world.draw(id, { columns: 77 }))).toBe(`Haiku 5.5 · medium │ general-purpose  task ${id}`)
+    expect(plain(await world.draw('a', { columns: 58 }))).toMatch(/^Haiku/)
+    for (const id of ['a', 'b']) expect(plain(await world.draw(id, { columns: 57 }))).toBe(`general-purpose  task ${id}`)
   })
 
   test('no row ends in a space, nor is wider than its columns', async ($, on) => {
@@ -260,7 +304,7 @@ describe('columns', () => {
     for (const agents of cases) {
       world.setAgents(agents)
       for (const one of agents) {
-        for (const columns of [150, 76, 56, 30]) {
+        for (const columns of [150, 77, 57, 30]) {
           const row = plain(await world.draw(one.id, { columns }))
           expect(row).toBe(row.trimEnd())
           expect(cellWidth(row)).toBeLessThanOrEqual(columns)

@@ -5,6 +5,13 @@ tag `agent-rows-v<version>`.
 
 ## Unreleased
 
+### Changed
+
+- The groups of a row now come in the order context gauge, model and effort, elapsed time, then
+  type and task, all from the left; nothing is aligned to the right edge any more. In a wide
+  terminal the model no longer sits far from the task, and a change in the task's length moves
+  nothing else in the row.
+
 ## [0.1.0] - 2026-11-29
 
 The first release.

@@ -52,7 +52,7 @@ const BAR = 6
 const PERCENT = 4
 const EFFORT_SEPARATOR = ' · '
 const SEPARATOR = ' │ '
-/** Cells between the task and the model, and after the type. */
+/** Cells between the type and the task. */
 const GAP = 2
 /** Below this many cells of task, groups are dropped. */
 const MIN_TASK = 20
@@ -87,14 +87,16 @@ function gaugeWidth(layout: Pick<Layout, 'hasBar' | 'tokens'>): number {
   return bar + (layout.hasBar ? 1 : 0) + layout.tokens
 }
 
-/** The groups in drawing order; dropped from the end when the task gets too few cells. */
-const ORDER: readonly Group[] = ['model', 'gauge', 'elapsed']
+/** The groups before the type and the task, in drawing order. */
+const ORDER: readonly Group[] = ['gauge', 'model', 'elapsed']
+/** The order in which groups are dropped when the task gets too few cells. */
+const DROP: readonly Group[] = ['elapsed', 'gauge', 'model']
 
 /**
  * The widths of the rows of these agents in `columns` cells: each column as
- * wide as its widest value, the task what is left. A group that is empty in
- * every row is left out; while the task would get fewer than 20 cells the
- * elapsed time, then the gauge, then the model are dropped.
+ * wide as its widest value, the task, last, what is left. A group that is
+ * empty in every row is left out; while the task would get fewer than 20 cells
+ * the elapsed time, then the gauge, then the model are dropped.
  */
 export function layoutOf(rows: readonly Parts[], columns: number): Layout {
   const base = {
@@ -108,10 +110,13 @@ export function layoutOf(rows: readonly Parts[], columns: number): Layout {
   const widths: Record<Group, number> = { model: base.model, gauge: gaugeWidth(base), elapsed: base.elapsed }
   let groups = ORDER.filter(group => widths[group] > 0)
   const taskRoom = (shown: readonly Group[]) => {
-    const right = shown.reduce((sum, group) => sum + widths[group], 0) + SEPARATOR.length * Math.max(0, shown.length - 1)
-    return columns - base.type - GAP - (shown.length > 0 ? GAP + right : 0)
+    const before = shown.reduce((sum, group) => sum + widths[group] + SEPARATOR.length, 0)
+    return columns - before - base.type - (base.type > 0 ? GAP : 0)
   }
-  while (groups.length > 0 && taskRoom(groups) < MIN_TASK) groups = groups.slice(0, -1)
+  for (const dropped of DROP) {
+    if (taskRoom(groups) >= MIN_TASK) break
+    groups = groups.filter(group => group !== dropped)
+  }
   return { ...base, task: Math.max(0, taskRoom(groups)), groups }
 }
 
@@ -165,16 +170,14 @@ function gaugeSpans(parts: Parts, layout: Layout): Span[] {
 
 /** The row in the layout's columns, as styled spans. */
 export function rowSpans(parts: Parts, layout: Layout): Span[] {
-  const spans: Span[] = [
-    { text: padEnd(parts.type, layout.type), style: DIM },
-    { text: ' '.repeat(GAP) },
-    { text: padEnd(cutToCells(parts.task, layout.task), layout.task) },
-  ]
-  layout.groups.forEach((group, index) => {
-    spans.push(index === 0 ? { text: ' '.repeat(GAP) } : { text: SEPARATOR, style: DIM })
-    if (group === 'model') spans.push(...modelSpans(parts, layout.model))
+  const spans: Span[] = []
+  for (const group of layout.groups) {
     if (group === 'gauge') spans.push(...gaugeSpans(parts, layout))
+    if (group === 'model') spans.push(...modelSpans(parts, layout.model))
     if (group === 'elapsed') spans.push({ text: padStart(parts.elapsed, layout.elapsed), style: DIM })
-  })
+    spans.push({ text: SEPARATOR, style: DIM })
+  }
+  if (layout.type > 0) spans.push({ text: padEnd(parts.type, layout.type), style: DIM }, { text: ' '.repeat(GAP) })
+  spans.push({ text: cutToCells(parts.task, layout.task) })
   return spans
 }
