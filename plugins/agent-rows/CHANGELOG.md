@@ -5,6 +5,8 @@ tag `agent-rows-v<version>`.
 
 ## Unreleased
 
+## [0.2.0] - 2026-11-29
+
 ### Changed
 
 - The groups of a row now come in the order context gauge, model and effort, elapsed time, then
@@ -26,4 +28,5 @@ The first release.
 - The columns line up across all rows, full-width text included. When the terminal is narrow,
   the elapsed time, then the gauge, then the model and effort are dropped from every row at once.
 
+[0.2.0]: https://github.com/ba0918/claude-mods/compare/agent-rows-v0.1.0...agent-rows-v0.2.0
 [0.1.0]: https://github.com/ba0918/claude-mods/releases/tag/agent-rows-v0.1.0
