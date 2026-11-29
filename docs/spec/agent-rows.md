@@ -30,17 +30,25 @@ would be drawn in a proportional font and line up with nothing.
 
 ## The row
 
-One row has four groups, in this order, the last three aligned to the right edge:
+One row has four groups, in this order from the left. The three whose width hardly changes come
+first, and the task, whose length changes as the agent reports progress, comes last, so that a
+longer or shorter task moves nothing else in the row.
 
 ```
-general-purpose  Review storage module            Haiku 5.5 · medium          │ ▏        4% 39.5K  │    11s
-Explore          Find every caller of wrapToCel…  Opus 5.5 · high             │ ████▋   78% 156.2K │ 14m 20s
-general-purpose  Run the full test suite          Sonnet 5.5 · medium stopped │ █████▌  93% 186.0K │  5m 12s
+▏        4% 39.5K  │ Haiku 5.5 · medium          │     11s │ general-purpose  Review storage module
+████▋   78% 156.2K │ Opus 5.5 · high             │ 14m 20s │ Explore          Find every caller of wrapToCells across…
+█████▌  93% 186.0K │ Sonnet 5.5 · medium stopped │  5m 12s │ general-purpose  Run the full test suite
 ```
 
-1. **Type and task.** The agent's `type`, dimmed, then two spaces, then the first line of its
-   `label` (the words Claude Code's own row shows: the latest progress summary, or the task's
-   description). The task is the only part that is cut: when it does not fit, it ends in `…`.
+1. **Context gauge.** A bar of 6 cells, the percentage right-aligned in 4 cells, the token
+   count dimmed.
+   - The percentage is `tokenCount / contextWindowSize`, between 0 and 100, rounded to a whole
+     number. The colour follows the number shown.
+   - The bar fills in eighths of a cell over a darker track.
+   - The bar and the percentage are green below 50, yellow from 50, and bold red from 80.
+   - The token count is `39.5K` from 1,000 and `1.2M` from 1,000,000; nothing while it is 0.
+   - Without `contextWindowSize` the bar and the percentage are left out and the token count
+     stands alone.
 2. **Model and effort.** The model's name, ` · `, the effort.
    - The name is made from the model id: `claude-` and a trailing date are removed, the family
      is capitalised, the remaining hyphens become dots, and a trailing `[1m]` becomes ` 1M`.
@@ -51,22 +59,16 @@ general-purpose  Run the full test suite          Sonnet 5.5 · medium stopped �
      model, the group is empty.
    - When `taskStatus` is `failed`, the word `failed` follows in red; when it is `killed`, the
      word `stopped`, which is what Claude Code's own row calls it.
-3. **Context gauge.** A bar of 6 cells, the percentage right-aligned in 4 cells, the token
-   count dimmed.
-   - The percentage is `tokenCount / contextWindowSize`, between 0 and 100, rounded to a whole
-     number. The colour follows the number shown.
-   - The bar fills in eighths of a cell over a darker track.
-   - The bar and the percentage are green below 50, yellow from 50, and bold red from 80.
-   - The token count is `39.5K` from 1,000 and `1.2M` from 1,000,000; nothing while it is 0.
-   - Without `contextWindowSize` the bar and the percentage are left out and the token count
-     stands alone.
-4. **Elapsed time.** The time since `startTime`, dimmed: `11s`, `1m 05s`, `1h 02m`. While
+3. **Elapsed time.** The time since `startTime`, dimmed and right-aligned: `11s`, `1m 05s`, `1h 02m`. While
    `taskStatus` is neither `pending` nor `running`, it stands still at the value it had when the
    mod last drew the agent as running (or first drew it, if it never did): the agent carries no
    end time, and Claude Code's own row stops counting too.
 
-The groups are separated by a dimmed ` │ `, except type-and-task from model-and-effort, which
-are separated by at least two spaces.
+4. **Type and task.** The agent's `type`, dimmed, then two spaces, then the first line of its
+   `label` (the words Claude Code's own row shows: the latest progress summary, or the task's
+   description). The task is the
+   last thing in the row and the only part that is cut: when it does not fit, it ends in `…`.
+The groups are separated by a dimmed ` │ `. Nothing is aligned to the right edge of the row.
 
 Claude Code asks for a row again about every five seconds and when the agent's state changes, so
 the gauge and the elapsed time move in steps of about five seconds.
@@ -96,8 +98,9 @@ Every column has the same width in all rows the mod draws, so that the eye reads
   `completed`. A finished subagent stays in `rowIds` for tens of seconds after its row is gone;
   counting it would leave padding for a row nobody sees.
 - Width is counted in terminal cells: a full-width character is two.
-- Each of the type, the model-and-effort group, the token count and the elapsed time is as wide
-  as its widest value among those agents. The task takes what is left of `columns`.
+- Each of the token count, the model-and-effort group, the elapsed time and the type is as wide
+  as its widest value among those agents. The task takes what is left of `columns` and is not
+  padded.
 - When the task would get fewer than 20 cells, groups are dropped for every row at once, in this
   order: the elapsed time, the context gauge, the model and effort. A group is never dropped for
   one row only.
@@ -108,8 +111,9 @@ Every column has the same width in all rows the mod draws, so that the eye reads
 - The row has no trailing spaces.
 
 Success: with three agents whose types are `general-purpose`, `Explore` and `general-purpose`,
-the task of every row starts in the same cell, and so do the model, the bar and the elapsed
-time; a task written in Japanese shifts nothing. When one of the three finishes and its row
+the bar of every row starts in the same cell, and so do the model, the elapsed time, the type
+and the task; a task written in Japanese, or one that grows from 20 cells to 60, shifts nothing.
+In a terminal 200 columns wide the task starts in the same cell as in one 120 columns wide. When one of the three finishes and its row
 disappears, the next drawing computes the widths from the remaining two. When one agent is
 stopped and its row gains `stopped`, the other rows are aligned with it within a second.
 Counter-example: a row that drops its gauge because its own task is long while the rows above
@@ -127,8 +131,12 @@ and below keep theirs.
 - The order of the removed status line (task, gauge, model): it had a name column that the mod
   API does not fill for an ordinary subagent, and it showed neither the type nor the elapsed
   time that Claude Code's own row shows.
-- The gauge and the model first, the task last: what the agent is doing moves to the right,
-  away from where Claude Code's own row has it.
+- The type and the task first and the other groups at the right edge, which is what version
+  0.1.0 drew: in a terminal 200 columns wide more than 100 empty cells lay between the task and
+  its model, and the person who tried it found the row hard to read.
+- The other groups directly after a task column as wide as the longest task: every change of a
+  task's length would move them.
+- A gauge drawn as six dots, filled ones coloured: harder to read at a glance than the bar.
 - Computing the widths from every id in `rowIds`: finished agents stay in it after their rows
   are gone.
 - Showing a row as failed by searching the status text for words such as `error` or `cancel`,
