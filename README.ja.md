@@ -19,6 +19,10 @@ Claude Code のターミナルセッションの入力欄で、次を実行し�
 
 - [agent-rows](plugins/agent-rows/README.ja.md): 入力欄の下のエージェント一覧の各行に、モデル、
   effort、コンテキストのゲージ、経過時間を、行の間でそろった列で示します。
+- [statusline-companion](plugins/statusline-companion/README.ja.md): `claude-statusline`
+  コマンドのステータスラインに、更新を待たずに減るプロンプトキャッシュの残り時間、Fable の週の
+  使用枠、その枠が無いときの警告を加えます。公開されていない使用量のエンドポイントに約 5 分ごとに
+  リクエストを送ります。
 - [timeline](plugins/timeline/README.ja.md): セッションごとにモデルが保つタスクツリーを、入力欄の
   上のバー、ペイン、更新ごとのカード、稼働中の全セッションの一覧で示します。
 

@@ -1,0 +1,7 @@
+{
+  "name": "statusline-companion",
+  "version": "0.1.0",
+  "description": "Counts down the prompt cache, adds the weekly Fable allowance and warns when it is missing, in the status line the claude-statusline command prints.",
+  "author": { "name": "ba0918" },
+  "license": "MIT"
+}
