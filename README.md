@@ -17,6 +17,8 @@ Answer `y` to add the marketplace, then choose a scope.
 
 ## Mods
 
+- [agent-rows](plugins/agent-rows/README.md): the model, effort, context gauge and elapsed time
+  in each row of the agent list under the prompt, in columns that line up across rows.
 - [timeline](plugins/timeline/README.md): a task tree the model maintains for each session, shown
   in a bar above the prompt, a pane, a card for each update and a list of every live session.
 

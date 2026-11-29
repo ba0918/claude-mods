@@ -17,6 +17,8 @@ Claude Code のターミナルセッションの入力欄で、次を実行し�
 
 ## mod の一覧
 
+- [agent-rows](plugins/agent-rows/README.ja.md): 入力欄の下のエージェント一覧の各行に、モデル、
+  effort、コンテキストのゲージ、経過時間を、行の間でそろった列で示します。
 - [timeline](plugins/timeline/README.ja.md): セッションごとにモデルが保つタスクツリーを、入力欄の
   上のバー、ペイン、更新ごとのカード、稼働中の全セッションの一覧で示します。
 

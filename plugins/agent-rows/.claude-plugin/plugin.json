@@ -1,0 +1,7 @@
+{
+  "name": "agent-rows",
+  "version": "0.1.0",
+  "description": "Shows each subagent's model, effort, context gauge and elapsed time in the agent list under the prompt, in columns that line up across rows.",
+  "author": { "name": "ba0918" },
+  "license": "MIT"
+}

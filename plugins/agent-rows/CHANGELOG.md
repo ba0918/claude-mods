@@ -1,0 +1,18 @@
+# Changelog
+
+Changes to the agent-rows mod that someone who has installed it can notice. Each release is the
+tag `agent-rows-v<version>`.
+
+## Unreleased
+
+The first release.
+
+### Added
+
+- In a terminal session, each row of the agent list under the prompt for a subagent the main
+  conversation started shows the agent type and its task, the model and effort, a context gauge
+  (a bar, the share of the context window and the token count) and the elapsed time.
+- A failed agent's row shows `failed` in red, and a stopped agent's row `stopped` in red; the
+  elapsed time of an agent that has stopped no longer grows.
+- The columns line up across all rows, full-width text included. When the terminal is narrow,
+  the elapsed time, then the gauge, then the model and effort are dropped from every row at once.
